@@ -294,6 +294,25 @@ class MotionIOMixin:
         continue_from_current: bool = False,
         update_text: bool = True,
     ):
+        # Runs motion_rep inverse/unnormalize on the device: serialize against
+        # generation — MPS is not thread-safe (see InteractiveTimelineDemo._gpu_lock).
+        with self._gpu_lock:
+            return self._load_sequence_unlocked(
+                client_id,
+                seq_data,
+                constraint_types=constraint_types,
+                continue_from_current=continue_from_current,
+                update_text=update_text,
+            )
+
+    def _load_sequence_unlocked(
+        self,
+        client_id: int,
+        seq_data,
+        constraint_types: list = None,
+        continue_from_current: bool = False,
+        update_text: bool = True,
+    ):
         """Load a sequence from the dataset and sample constraints of specified types.
 
         Args:
@@ -404,8 +423,10 @@ class MotionIOMixin:
             prev_rot = session.joints_rot[0, :frame_offset].to(joints_rot)
             ref_joints_pos = torch.cat([prev_pos, joints_pos], dim=0)
             ref_joints_rot = torch.cat([prev_rot, joints_rot], dim=0)
-        session.ref_joints_pos = ref_joints_pos
-        session.ref_joints_rot = ref_joints_rot
+        # Reference motion is read by the playback thread every frame for the
+        # ghost character — keep it on CPU (MPS is not thread-safe).
+        session.ref_joints_pos = ref_joints_pos.cpu()
+        session.ref_joints_rot = ref_joints_rot.cpu()
 
         # Create/update reference character if visualization is enabled
         if session.gui_elements.gui_viz_ref_motion_checkbox.value:

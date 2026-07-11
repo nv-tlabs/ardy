@@ -130,21 +130,37 @@ class LLM2Vec(nn.Module):
 
         model_class = cls._get_model_class(config_class_name, enable_bidirectional=enable_bidirectional)
 
-        model = model_class.from_pretrained(base_model_name_or_path, **kwargs)
+        # A local directory holding a PEFT adapter (adapter_config.json) but no
+        # base weights: transformers>=5 no longer follows the adapter config's
+        # base_model_name_or_path when a config.json sits next to it, so resolve
+        # the base model and apply + merge the adapter explicitly.
+        local_adapter_config = None
+        if os.path.isdir(base_model_name_or_path):
+            candidate = os.path.join(base_model_name_or_path, "adapter_config.json")
+            if os.path.exists(candidate):
+                with open(candidate, "r", encoding="utf-8") as f:
+                    local_adapter_config = json.load(f)
+
+        if local_adapter_config is not None:
+            model = model_class.from_pretrained(local_adapter_config["base_model_name_or_path"], **kwargs)
+            model = PeftModel.from_pretrained(model, base_model_name_or_path)
+            model = model.merge_and_unload()
+        else:
+            model = model_class.from_pretrained(base_model_name_or_path, **kwargs)
+
+            # For special case where config.json and adapter weights are in the same directory
+            if hasattr(model, "peft_config"):
+                model = PeftModel.from_pretrained(
+                    model,
+                    base_model_name_or_path,
+                )
+                model = model.merge_and_unload()
 
         if os.path.isdir(base_model_name_or_path) and os.path.exists(f"{base_model_name_or_path}/config.json"):
             with open(f"{base_model_name_or_path}/config.json", "r") as fIn:
                 config_dict = json.load(fIn)
             config = PretrainedConfig.from_dict(config_dict)
             model.config._name_or_path = config._name_or_path
-
-        # For special case where config.json and adapter weights are in the same directory
-        if hasattr(model, "peft_config"):
-            model = PeftModel.from_pretrained(
-                model,
-                base_model_name_or_path,
-            )
-            model = model.merge_and_unload()
 
         if peft_model_name_or_path is not None:
             model = PeftModel.from_pretrained(

@@ -254,12 +254,15 @@ class GuiModelMixin:
                     if event.client:
                         if success:
                             session = self.client_sessions[client_id]
-                            text_feat, _ = session.model.text_encoder([g.gui_prompt_text.value])
-                            session.text_embedding = text_feat.to(self.device)
-                            session.gui_elements.gui_active_prompt_label.content = (
-                                f"**Active Prompt:** {g.gui_prompt_text.value}"
-                            )
-                            self.restart(client_id)
+                            # Hold the GPU lock across the embedding upload + restart so
+                            # it can't overlap an auto-replan generation on MPS.
+                            with self._gpu_lock:
+                                text_feat, _ = session.model.text_encoder([g.gui_prompt_text.value])
+                                session.text_embedding = text_feat.to(self.device)
+                                session.gui_elements.gui_active_prompt_label.content = (
+                                    f"**Active Prompt:** {g.gui_prompt_text.value}"
+                                )
+                                self.restart(client_id)
                             loading_notif.title = "Model loaded"
                             loading_notif.body = "Model loaded successfully!"
                             loading_notif.color = "green"

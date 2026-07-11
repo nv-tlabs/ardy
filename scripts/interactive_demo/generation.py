@@ -178,6 +178,15 @@ class GenerationMixin:
         return history_motion_tensor, history_start_idx, history_end_idx, history_length
 
     def _generate_step(self, client_id: int):
+        """One autoregressive generation step, serialized on the GPU lock.
+
+        MPS is not thread-safe: this must not overlap a model (re)load on the
+        server thread (see InteractiveTimelineDemo._gpu_lock).
+        """
+        with self._gpu_lock:
+            self._generate_step_unlocked(client_id)
+
+    def _generate_step_unlocked(self, client_id: int):
         """One autoregressive generation step."""
         if not self.client_active(client_id):
             return
@@ -190,6 +199,10 @@ class GenerationMixin:
         start_time = time.time()
 
         history_motion_tensor, history_start_idx, history_end_idx, history_length = self._get_history_motion(session)
+        # Session motion state lives on CPU (see the note at the store below);
+        # move the history window to the device for the model.
+        if history_motion_tensor is not None:
+            history_motion_tensor = history_motion_tensor.to(self.device)
         print(
             f"Generate with frame idx {session.frame_idx}, history start: {history_start_idx}, end: {history_end_idx}, length: {history_length}"
         )
@@ -349,6 +362,16 @@ class GenerationMixin:
             3,
         )
         root_velocities = joint_velocities[:, :, session.motion_rep.skeleton.root_idx, :]
+
+        # Session motion state is kept on CPU: the playback thread skins meshes
+        # and reads these tensors every frame, and MPS is not thread-safe — only
+        # the locked generation step and model loading may touch the accelerator.
+        samples = samples.cpu()
+        joints_pos = joints_pos.cpu()
+        joints_rot = joints_rot.cpu()
+        if foot_contacts is not None:
+            foot_contacts = foot_contacts.cpu()
+        root_velocities = root_velocities.cpu()
 
         # Update motion data
         with session.motion_tensor_lock:

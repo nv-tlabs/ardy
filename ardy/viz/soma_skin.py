@@ -26,7 +26,10 @@ class SOMASkin:
             "SOMASkin only supports SOMASkeleton30 or SOMASkeleton77"
         )
         assert skeleton.neutral_joints is not None, "The skeleton must have neutral joints instantiated"
-        device = skeleton.neutral_joints.device
+        # Skinning is a per-frame viz operation; keep the bind data on CPU so the
+        # playback thread never touches the accelerator (MPS is not thread-safe).
+        # lbs() still follows the pose's device when given accelerator tensors.
+        device = "cpu"
 
         # Resolve skin data path: try skeleton folder parent first, then packaged ardy/assets
         skel_path = Path(skeleton.folder).parent / SKEL_PATH
@@ -55,9 +58,12 @@ class SOMASkin:
                 raise ValueError(f"MISMATCH in skinning rig: expected='{sname}' vs rig='{rname}'")
 
     def lbs(self, posed_transform):
-        bind_rig_transform_inv = self.bind_rig_transform_inv
-        bind_vertices = self.bind_vertices
-        lbs_weights = self.lbs_weights
+        # Follow the pose's device (no-op when already matching): the demo keeps
+        # viz poses on CPU while the skeleton/buffers may live on the accelerator.
+        bind_rig_transform_inv = self.bind_rig_transform_inv.to(posed_transform.device)
+        bind_vertices = self.bind_vertices.to(posed_transform.device)
+        lbs_weights = self.lbs_weights.to(posed_transform.device)
+        lbs_indices = self.lbs_indices.to(posed_transform.device)
         for _ in range(posed_transform.dim() - 3):
             bind_rig_transform_inv = bind_rig_transform_inv.unsqueeze(0)
             bind_vertices = bind_vertices.unsqueeze(0)
@@ -65,7 +71,7 @@ class SOMASkin:
 
         affine_mat = (posed_transform @ bind_rig_transform_inv)[..., :3, :]
         vs = (
-            affine_mat[..., self.lbs_indices, :, :]
+            affine_mat[..., lbs_indices, :, :]
             @ torch.concat([bind_vertices, torch.ones_like(bind_vertices[..., 0:1])], dim=-1)[..., None, :, None]
         )
         ws = lbs_weights[..., None, None]
