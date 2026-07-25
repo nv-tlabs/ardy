@@ -255,6 +255,53 @@ Most useful flags:
 
 > Tip: if you generate repeatedly, start the standalone text-encoder service in the background first (`python scripts/run_text_encoder_server.py`) so each run connects to it instead of loading the LLM2Vec model in-process every time.
 
+### Comparing generated motions
+
+Use [`scripts/compare_motions.py`](scripts/compare_motions.py) to compare two
+`.npz` files produced with the same prompt, seed, frame count, and generation
+settings:
+
+```bash
+python scripts/compare_motions.py outputs/reference.npz outputs/candidate.npz
+```
+
+The JSON output includes flattened posed-joint cosine similarity, final/mean
+root-position error, mean/maximum world-space joint error, foot-contact
+agreement, and temporal jitter. Optional qpos CSVs add MAE, RMSE, and maximum
+absolute error:
+
+```bash
+python scripts/compare_motions.py outputs/reference.npz outputs/candidate.npz \
+  --reference-qpos outputs/reference.csv \
+  --candidate-qpos outputs/candidate.csv
+```
+
+Foot sliding requires the posed-joint indices corresponding, in order, to the
+file's `foot_contacts` channels:
+
+```bash
+python scripts/compare_motions.py outputs/reference.npz outputs/candidate.npz \
+  --foot-joint-indices 4,5,9,10
+```
+
+Threshold arguments turn the command into a regression gate. It exits with
+status 1 when any configured gate fails:
+
+```bash
+python scripts/compare_motions.py outputs/reference.npz outputs/candidate.npz \
+  --min-motion-cosine .995 \
+  --max-root-final-error .10 \
+  --max-joint-mean-error .03 \
+  --min-foot-contact-agreement .95
+```
+
+Motion cosine and contact agreement are lower bounds; all `--max-*` metrics are
+upper bounds. Temporal jitter is the RMS third finite difference of world-space
+joint positions, and its relative increase uses the reference value as the
+denominator. Foot sliding is mean joint displacement between adjacent frames
+where that motion predicts contact in both frames. These metrics complement
+rendered review; they do not establish semantic equivalence on their own.
+
 ---
 
 ## Related Humanoid Work at NVIDIA
