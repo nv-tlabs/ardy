@@ -46,22 +46,22 @@ class EmbeddingCache:
         self,
         cache_dir: str = DEFAULT_CACHE_DIR,
         max_mem_entries: int = DEFAULT_MAX_MEM_ENTRIES,
+        namespace: str = "",
     ) -> None:
         self.cache_dir = cache_dir
         self.max_mem_entries = max_mem_entries
+        self.namespace = namespace
         self._lock = threading.Lock()
         self._mem_cache: "OrderedDict[str, np.ndarray]" = OrderedDict()
         self._dir_ready = False  # cache_dir created lazily, on first disk write
 
-    @staticmethod
-    def _make_key(text: str) -> str:
-        # Keyed on the raw prompt text only. The text encoder is shared
-        # across every loaded model, and entries are always stored as
-        # float32 regardless of the encoder's current precision — serving a
-        # float32-stored embedding under either the bf16 or fp32 dropdown
-        # setting is acceptable for this demo, so the key doesn't need to
-        # encode device/dtype.
-        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    def _make_key(self, text: str) -> str:
+        # Keep the original prompt-only key when no namespace is configured,
+        # preserving existing caches. Deployments that can change encoder
+        # weights or preprocessing should set a stable namespace containing
+        # those revisions so stale embeddings cannot cross configurations.
+        payload = text if not self.namespace else f"{self.namespace}\0{text}"
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     def _entry_path(self, key: str) -> str:
         return os.path.join(self.cache_dir, f"{key}.npy")
@@ -211,9 +211,14 @@ class CachedTextEncoder:
         encoder,
         cache_dir: str = DEFAULT_CACHE_DIR,
         max_mem_entries: int = DEFAULT_MAX_MEM_ENTRIES,
+        cache_namespace: str = "",
     ) -> None:
         self.encoder = encoder
-        self.cache = EmbeddingCache(cache_dir=cache_dir, max_mem_entries=max_mem_entries)
+        self.cache = EmbeddingCache(
+            cache_dir=cache_dir,
+            max_mem_entries=max_mem_entries,
+            namespace=cache_namespace,
+        )
         self._device, self._dtype = _probe_device_dtype(encoder)
 
     def __call__(self, texts):
