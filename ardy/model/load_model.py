@@ -54,7 +54,11 @@ def _build_api_text_encoder_conf(text_encoder_url: str) -> dict:
     }
 
 
-def _build_local_text_encoder_conf(text_encoder_fp32: bool = False) -> dict:
+def _build_local_text_encoder_conf(
+    text_encoder_fp32: bool = False,
+    quantization: Optional[str] = None,
+    device: Optional[str] = None,
+) -> dict:
     text_encoder_name = get_env_var("TEXT_ENCODER", DEFAULT_TEXT_ENCODER)
     if text_encoder_name not in TEXT_ENCODER_PRESETS:
         available = ", ".join(sorted(TEXT_ENCODER_PRESETS))
@@ -65,6 +69,10 @@ def _build_local_text_encoder_conf(text_encoder_fp32: bool = False) -> dict:
     kwargs = dict(preset["kwargs"])
     if text_encoder_fp32:
         kwargs["dtype"] = "float32"
+    if quantization is not None:
+        kwargs["quantization"] = quantization
+    if device is not None:
+        kwargs["device"] = device
     return {
         "_target_": preset["target"],
         **kwargs,
@@ -75,6 +83,8 @@ def _select_text_encoder_conf(
     text_encoder_url: str,
     text_encoder_fp32: bool = False,
     mode: str = "auto",
+    quantization: Optional[str] = None,
+    device: Optional[str] = None,
 ) -> tuple:
     """Return ``(conf, probe)``: the selected encoder conf plus the already-instantiated encoder
     when auto-mode probing built one (reused by the caller so the API client is not constructed
@@ -86,7 +96,7 @@ def _select_text_encoder_conf(
     - "auto": try API first, fallback to local if unreachable
     """
     if mode == "local":
-        return _build_local_text_encoder_conf(text_encoder_fp32), None
+        return _build_local_text_encoder_conf(text_encoder_fp32, quantization, device), None
     if mode == "api":
         return _build_api_text_encoder_conf(text_encoder_url), None
 
@@ -101,7 +111,32 @@ def _select_text_encoder_conf(
             "Text encoder service is unreachable, falling back to local LLM2Vec "
             f"encoder. ({type(error).__name__}: {error})"
         )
-        return _build_local_text_encoder_conf(text_encoder_fp32), None
+        return _build_local_text_encoder_conf(text_encoder_fp32, quantization, device), None
+
+
+def _resolve_text_encoder_quantization(quantization: Optional[str]) -> Optional[str]:
+    if quantization is None:
+        quantization = get_env_var("TEXT_ENCODER_QUANTIZATION")
+    if quantization is None:
+        return None
+    quantization = str(quantization).strip().lower()
+    if quantization in ("", "none", "native"):
+        return None
+    if quantization != "int8":
+        raise ValueError("Unsupported text-encoder quantization. Choose 'int8' or 'none'.")
+    return quantization
+
+
+def _validate_int8_device(device: str) -> None:
+    parsed_device = torch.device(device)
+    if parsed_device.type != "cuda":
+        raise ValueError("INT8 text-encoder loading requires a CUDA device; CPU and MPS are not supported.")
+    if not torch.cuda.is_available():
+        raise RuntimeError("INT8 text-encoder loading requires CUDA, but CUDA is not available.")
+    if parsed_device.index is not None and parsed_device.index >= torch.cuda.device_count():
+        raise ValueError(
+            f"CUDA device index {parsed_device.index} is unavailable; found {torch.cuda.device_count()} CUDA device(s)."
+        )
 
 
 def load_text_encoder(
@@ -109,6 +144,7 @@ def load_text_encoder(
     url: Optional[str] = None,
     fp32: bool = False,
     device: Optional[str] = None,
+    quantization: Optional[str] = None,
 ):
     """Select and instantiate a text encoder, ready for inference.
 
@@ -123,6 +159,9 @@ def load_text_encoder(
             env var.
         fp32: Use float32 instead of the default bfloat16.
         device: Target device. When None, uses cuda if available else cpu.
+        quantization: Optional local-encoder weight quantization. ``"int8"``
+            enables experimental bitsandbytes INT8 loading. When None, falls
+            back to TEXT_ENCODER_QUANTIZATION.
 
     Returns:
         The instantiated text encoder placed on ``device``.
@@ -137,21 +176,42 @@ def load_text_encoder(
             "load_model()."
         )
 
+    quantization = _resolve_text_encoder_quantization(quantization)
+    if quantization is not None and mode != "local":
+        raise ValueError(
+            "Text-encoder quantization is supported only with mode='local'; "
+            "the API and auto modes do not control the remote encoder's precision."
+        )
+    if quantization is not None and fp32:
+        raise ValueError("fp32 and INT8 text-encoder quantization cannot be enabled together.")
+    if device is None:
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+    if quantization == "int8":
+        _validate_int8_device(device)
+
     resolved_url = url or get_env_var("TEXT_ENCODER_URL", DEFAULT_TEXT_ENCODER_URL)
     print(
         f"Setting up text encoder (mode={mode}); first run may take a while...",
         flush=True,
     )
-    conf, text_encoder = _select_text_encoder_conf(resolved_url, fp32, mode=mode)
+    conf, text_encoder = _select_text_encoder_conf(
+        resolved_url,
+        fp32,
+        mode=mode,
+        quantization=quantization,
+        device=device if quantization else None,
+    )
     if text_encoder is None:
+        if quantization:
+            # Quantized modules are placed by Transformers/Accelerate during
+            # from_pretrained; moving or casting them afterward is unsupported.
+            return instantiate_from_dict(conf)
         # Placement is handled below via .to(); drop any device kwarg the preset
         # may carry so it doesn't conflict (e.g. accelerate device_map="auto").
         conf = dict(conf)
         conf.pop("device", None)
         text_encoder = instantiate_from_dict(conf)
 
-    if device is None:
-        device = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.float32 if fp32 else torch.bfloat16
     return text_encoder.to(device=device, dtype=dtype)
 

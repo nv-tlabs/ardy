@@ -72,6 +72,12 @@ def parse_args():
         default=_get_env("TEXT_ENCODER_DEVICE", None),
         help='Device for the text encoder, e.g. "cpu", "cuda" or "cuda:1". Defaults to cuda if available, else cpu.',
     )
+    parser.add_argument(
+        "--quantization",
+        choices=("none", "int8"),
+        default=_get_env("TEXT_ENCODER_QUANTIZATION", "none"),
+        help="Experimental local encoder weight quantization. INT8 requires CUDA and bitsandbytes.",
+    )
     return parser.parse_args()
 
 
@@ -79,7 +85,12 @@ def main():
     args = parse_args()
     theme, css = get_gradio_theme()
     os.makedirs(args.tmp_folder, exist_ok=True)
-    text_encoder = load_text_encoder(mode="local", fp32=args.fp32, device=args.device)
+    text_encoder = load_text_encoder(
+        mode="local",
+        fp32=args.fp32,
+        device=args.device,
+        quantization=args.quantization,
+    )
     demo_wrapper_fn = DemoWrapper(text_encoder, args.tmp_folder)
 
     with gr.Blocks(title="Text encoder", css=css, theme=theme) as demo:

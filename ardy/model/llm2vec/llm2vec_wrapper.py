@@ -20,9 +20,11 @@ class LLM2VecEncoder:
         dtype: str,
         llm_dim: int,
         device: str = "auto",
+        quantization: str | None = None,
     ) -> None:
         torch_dtype = getattr(torch, dtype)
         self.llm_dim = llm_dim
+        self.quantization = quantization
 
         cache_dir = os.environ.get("HUGGINGFACE_CACHE_DIR")
 
@@ -30,20 +32,38 @@ class LLM2VecEncoder:
             base_model_name_or_path = os.path.join(os.environ["TEXT_ENCODERS_DIR"], base_model_name_or_path)
             peft_model_name_or_path = os.path.join(os.environ["TEXT_ENCODERS_DIR"], peft_model_name_or_path)
 
-        self.model = LLM2Vec.from_pretrained(
-            base_model_name_or_path=base_model_name_or_path,
-            peft_model_name_or_path=peft_model_name_or_path,
-            torch_dtype=torch_dtype,
-            cache_dir=cache_dir,
-        )
-
         env_device = os.environ.get("TEXT_ENCODER_DEVICE")
-        if env_device:
+        if env_device and device == "auto":
             device = env_device
         if device == "auto":
             device = "cuda" if torch.cuda.is_available() else "cpu"
+
+        load_kwargs = {
+            "torch_dtype": torch_dtype,
+            "cache_dir": cache_dir,
+        }
+        if quantization == "int8":
+            try:
+                import bitsandbytes  # noqa: F401
+                from transformers import BitsAndBytesConfig
+            except ImportError as error:
+                raise ImportError(
+                    "INT8 text-encoder loading requires the optional bitsandbytes "
+                    "dependencies. Install them with `pip install 'ardy[quantization]'`."
+                ) from error
+            load_kwargs["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
+            load_kwargs["device_map"] = {"": device}
+        elif quantization is not None:
+            raise ValueError("Unsupported text-encoder quantization. Choose 'int8' or None.")
+
+        self.model = LLM2Vec.from_pretrained(
+            base_model_name_or_path=base_model_name_or_path,
+            peft_model_name_or_path=peft_model_name_or_path,
+            **load_kwargs,
+        )
+
         self._device = device
-        if device is not None:
+        if device is not None and quantization is None:
             self.model = self.model.to(device)
 
         self.model.eval()
@@ -51,6 +71,14 @@ class LLM2VecEncoder:
             p.requires_grad = False
 
     def to(self, device: torch.device | str | None = None, dtype: torch.dtype | None = None):
+        if self.quantization is not None:
+            requested_device = str(device) if device is not None else self._device
+            if dtype is not None or requested_device != self._device:
+                raise ValueError(
+                    "A quantized text encoder cannot be moved or cast after loading. "
+                    "Choose its CUDA device when calling load_text_encoder()."
+                )
+            return self
         if device is not None and dtype is not None:
             self.model = self.model.to(device=device, dtype=dtype)
         elif device is not None:
