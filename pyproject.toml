@@ -61,8 +61,14 @@ trt = [
   "tensorrt-cu12==10.13.0.35",
   "onnx>=1.16",
 ]
+# SMPL-X export and MuJoCo preview.
+smplx = [
+  "smplx",
+  "mujoco",
+]
+
 all = [
-  "ardy[demo,trt]",
+  "ardy[demo,trt,smplx]",
 ]
 
 [tool.setuptools]
