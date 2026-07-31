@@ -257,6 +257,85 @@ Most useful flags:
 
 ---
 
+## SMPL-X Export and MuJoCo Preview
+
+ARDY Core motion can be converted directly to SMPL-X for use with Blender,
+MuJoCo, and external humanoid-retargeting tools.
+
+Install the optional dependencies:
+
+```bash
+pip install -e ".[smplx]"
+```
+
+A licensed SMPL-X model is required and is not distributed with this
+repository. The expected model layout is:
+
+```text
+/path/to/body_models/
+└── smplx/
+    └── SMPLX_NEUTRAL.npz
+```
+
+### Convert ARDY Motion to SMPL-X
+
+The converter supports ARDY GUI session `.pkl`, ARDY Core `.npz`, and
+ARDY-compatible `.bvh` files.
+
+```bash
+python scripts/ardy_to_smplx.py \
+  session.pkl \
+  --smplx-model-path /path/to/body_models \
+  --model-ext npz \
+  --gender neutral \
+  --output motion_smplx.npz \
+  --export both
+```
+
+The command generates:
+
+```text
+motion_smplx.npz
+motion_smplx_blender_zup.npz
+motion_smplx_gmr_zup.npz
+```
+
+Use `--export blender`, `--export gmr`, or `--export both` to select the
+additional output files.
+
+### Preview SMPL-X Motion in MuJoCo
+
+```bash
+python scripts/view_smplx_mujoco.py \
+  --motion motion_smplx.npz \
+  --model-dir /path/to/body_models \
+  --model-ext npz \
+  --gender neutral \
+  --coords y_up \
+  --loop
+```
+
+The viewer displays the first 22 SMPL-X body joints and bones. It does
+not perform robot retargeting.
+
+### Retarget to Unitree G1 with GMR
+
+The GMR-compatible output can be passed to the external
+[YanjieZe/GMR](https://github.com/YanjieZe/GMR) project:
+
+```bash
+cd /path/to/GMR
+
+python scripts/smplx_to_robot.py \
+  --smplx_file /path/to/motion_smplx_gmr_zup.npz \
+  --robot unitree_g1 \
+  --save_path /path/to/motion_g1.pkl \
+  --rate_limit \
+  --loop
+```
+
+---
+
 ## Related Humanoid Work at NVIDIA
 ARDY is closely related to several works from NVIDIA on humanoid motion and control:
 * [Kimodo](https://github.com/nv-tlabs/kimodo) - human motion generation model specializing in controllable _offline_ motion authoring.
