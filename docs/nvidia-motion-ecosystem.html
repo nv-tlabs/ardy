@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="ARDY 相关 NVIDIA 人体动作、机器人动作与物理控制项目的生态关系参考。" />
+  <title>M-5｜NVIDIA Motion Ecosystem Reference</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1220;
+      --panel: #111b2d;
+      --panel-2: #16243a;
+      --line: #2b4262;
+      --text: #e6edf7;
+      --muted: #9fb0c7;
+      --blue: #71b7ff;
+      --cyan: #57d6c8;
+      --gold: #f2bd62;
+      --red: #ff8d8d;
+      --green: #8be28b;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 20% 0%, #182b48 0%, var(--bg) 45%);
+      color: var(--text);
+      font: 15px/1.7 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+    main { width: min(1200px, calc(100% - 32px)); margin: 0 auto; padding: 36px 0 72px; }
+    header { margin-bottom: 28px; }
+    h1, h2, h3 { line-height: 1.25; }
+    h1 { margin: 0 0 10px; font-size: clamp(28px, 5vw, 48px); }
+    h2 { margin: 0 0 16px; color: var(--blue); font-size: 24px; }
+    h3 { margin: 22px 0 8px; color: var(--cyan); font-size: 18px; }
+    p { margin: 8px 0 14px; }
+    a { color: var(--blue); }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: #d7e9ff; }
+    .eyebrow { color: var(--gold); letter-spacing: .12em; text-transform: uppercase; font-weight: 700; }
+    .subtitle { color: var(--muted); max-width: 1000px; font-size: 17px; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border: 1px solid var(--gold); border-radius: 999px;
+      color: var(--gold); font-size: 12px; font-weight: 700; margin-right: 8px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .card, section {
+      background: color-mix(in srgb, var(--panel) 93%, transparent);
+      border: 1px solid var(--line); border-radius: 12px; padding: 22px; margin: 16px 0;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, .18);
+    }
+    .card strong { color: var(--cyan); display: block; margin-bottom: 4px; }
+    .notice { border-left: 4px solid var(--gold); background: #201d17; padding: 14px 16px; }
+    .warning { border-left: 4px solid var(--red); background: #24191e; padding: 14px 16px; }
+    .success { border-left: 4px solid var(--green); background: #14251b; padding: 14px 16px; }
+    .small { color: var(--muted); font-size: 13px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 760px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
+    th { color: var(--gold); background: var(--panel-2); }
+    ul, ol { margin-top: 8px; }
+    li { margin: 5px 0; }
+    .diagram { overflow-x: auto; background: #080d17; border: 1px solid var(--line); border-radius: 8px; padding: 16px; color: #d2e6ff; }
+    .diagram pre { margin: 0; white-space: pre; line-height: 1.45; }
+    .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+    .toc a { display: inline-block; margin: 3px 12px 3px 0; }
+    .state { color: var(--green); font-weight: 700; }
+    .deferred { color: var(--gold); font-weight: 700; }
+    footer { color: var(--muted); margin-top: 26px; border-top: 1px solid var(--line); padding-top: 16px; }
+    sup a { text-decoration: none; }
+    @media (max-width: 760px) {
+      main { width: min(100% - 20px, 1200px); padding-top: 22px; }
+      section, .card { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header id="document-summary">
+    <div class="eyebrow">External Reference / Motion Ecosystem</div>
+    <h1><span class="badge">M-5</span>NVIDIA Motion Ecosystem</h1>
+    <p class="subtitle">
+      这是一份 ARDY 相关外部项目的关系参考，帮助我们理解人体动作数据、运动学生成、
+      skeleton retarget、物理策略训练和真实机器人执行之间的分工。
+      它不是 ARDY 的 architecture owner，不替代本地代码、测试、运行时观测或游戏侧 Godot 契约。
+    </p>
+    <div class="notice">
+      <strong>证据边界：</strong>
+      下文的项目定位、数据规模、支持矩阵和“官方已接通”关系来自公开项目 README、代码仓库或数据集页面的摘要。
+      这些是外部参考 claim；在真正把某个项目接入生产管线前，仍必须以对应版本的源码、checkpoint、许可证、运行结果和实际导出格式重新核对。
+    </div>
+    <div class="grid">
+      <div class="card"><strong>本地 ARDY owner</strong><a href="ardy-architecture.html">ardy-architecture.html</a><br /><span class="small">ARDY 本地事实、输出格式、skeleton 和 Godot 边界。</span></div>
+      <div class="card"><strong>本文件职责</strong>外部生态关系与游戏决策参考<br /><span class="small">不把外部项目声明为当前本地能力。</span></div>
+      <div class="card"><strong>当前游戏目标</strong>先完成 Blender → Godot 的可玩动作原型<br /><span class="small">实时物理机器人控制属于长期研究方向。</span></div>
+    </div>
+    <nav class="toc" aria-label="ecosystem section map">
+      <a href="#conclusion">结论</a>
+      <a href="#relationship">关系图</a>
+      <a href="#soma">SOMA</a>
+      <a href="#bones">BONES-SEED</a>
+      <a href="#gem">GEM / GEM-X</a>
+      <a href="#kimodo">Kimodo</a>
+      <a href="#ardy">ARDY</a>
+      <a href="#motionbricks">MotionBricks</a>
+      <a href="#retargeter">SOMA Retargeter</a>
+      <a href="#protomotions">ProtoMotions</a>
+      <a href="#sonic">GEAR-SONIC</a>
+      <a href="#game-value">游戏价值</a>
+      <a href="#sources">来源</a>
+    </nav>
+  </header>
+
+  <section id="conclusion">
+    <h2>结论</h2>
+    <p>
+      这些项目不是九个同类“动作生成模型”，而是 NVIDIA 正在形成的一套从“人体动作数据”到“物理机器人执行”的纵向生态。
+      Kimodo 位于中间偏上的<strong>动作规划／离线编舞层</strong>；ARDY 位于更偏实时交互的流式生成层。
+    </p>
+    <div class="diagram">
+      <pre>人体动作数据与统一骨架
+        ↓
+生成或重建运动
+        ↓
+重定向到机器人骨架
+        ↓
+物理模拟与策略训练
+        ↓
+真实机器人执行</pre>
+    </div>
+    <p>最直观的比喻是：</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>项目</th><th>可以理解为</th></tr></thead>
+        <tbody>
+          <tr><td><strong>SOMA Body Model</strong></td><td>统一的人体“骨骼语言”</td></tr>
+          <tr><td><strong>BONES-SEED</strong></td><td>大规模动作教材</td></tr>
+          <tr><td><strong>GEM / GEM-X</strong></td><td>从视频中提取动作的采集器</td></tr>
+          <tr><td><strong>Kimodo</strong></td><td>高质量离线编舞师</td></tr>
+          <tr><td><strong>ARDY</strong></td><td>能随时听指令的实时编舞师</td></tr>
+          <tr><td><strong>MotionBricks</strong></td><td>超高速动作积木与补间器</td></tr>
+          <tr><td><strong>SOMA Retargeter</strong></td><td>人体骨架到 G1 机器人的翻译器</td></tr>
+          <tr><td><strong>ProtoMotions</strong></td><td>物理角色训练场</td></tr>
+          <tr><td><strong>GEAR-SONIC</strong></td><td>让真实机器人跟随动作的神经系统</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Kimodo 不是这些项目的共同底座。更接近公共底座的是：
+    </p>
+    <div class="diagram"><pre>SOMA 表示
+  +
+BONES 数据
+  +
+G1 机器人骨架</pre></div>
+    <p class="small">这些项目在这套公共语言之上承担不同责任。<sup><a href="#ref-1">[1]</a></sup></p>
+  </section>
+
+  <section id="relationship">
+    <h2>一张完整关系图</h2>
+    <div class="diagram">
+      <pre>                         ┌──────────────────────────┐
+视频 / 摄像头 ──────────→│ GEM / GEM-X              │
+                         │ 视频 → 人体 3D 动作       │
+                         └────────────┬─────────────┘
+                                      │
+                                      ▼
+┌──────────────────────────────────────────────────────────┐
+│ SOMA Body Model                                          │
+│ 统一身体拓扑、骨架、姿势与不同人体模型之间的公共表示      │
+└───────────────────────────┬──────────────────────────────┘
+                            │
+          ┌─────────────────┴──────────────────┐
+          │                                    │
+          ▼                                    ▼
+┌───────────────────────┐            ┌──────────────────────┐
+│ BONES-SEED            │            │ Kimodo               │
+│ SOMA + G1 动作数据    │──训练/评估→│ 离线完整动作生成     │
+│ 文本与时间段标注      │            │ 文本/关键帧/路径控制 │
+└───────────┬───────────┘            └──────────┬───────────┘
+            │                                    │
+            │                    ┌───────────────┴──────────────┐
+            │                    │                              │
+            │                    ▼                              ▼
+            │           ┌───────────────────┐       ┌────────────────────┐
+            │           │ ARDY              │       │ MotionBricks       │
+            │           │ 流式、实时生成    │       │ 快速补间/动作积木  │
+            │           │ 在线修改指令      │       │ locomotion/runtime │
+            │           └─────────┬─────────┘       └──────────┬─────────┘
+            │                     │                            │
+            └─────────────────────┼────────────────────────────┘
+                                  │
+                  生成的是“目标动作 / 参考运动”
+                                  │
+                ┌─────────────────┴─────────────────┐
+                │                                   │
+                ▼                                   ▼
+      ┌──────────────────────┐          ┌────────────────────────┐
+      │ SOMA Retargeter      │          │ 直接生成 G1 版本动作   │
+      │ SOMA BVH → G1 CSV    │          │ Kimodo-G1 / ARDY-G1    │
+      └──────────┬───────────┘          └────────────┬───────────┘
+                 └──────────────────────┬─────────────┘
+                                        │
+                                        ▼
+                          G1 机器人参考动作序列
+                                        │
+                   ┌────────────────────┴────────────────────┐
+                   │                                         │
+                   ▼                                         ▼
+       ┌────────────────────────┐             ┌────────────────────────┐
+       │ ProtoMotions           │             │ GEAR-SONIC             │
+       │ 物理模拟 + 强化学习    │             │ 已训练的全身控制策略   │
+       │ 训练动作跟踪策略       │             │ 跟踪参考动作           │
+       └────────────────────────┘             └───────────┬────────────┘
+                                                          │
+                                                          ▼
+                                               模拟或真实 Unitree G1</pre>
+    </div>
+  </section>
+
+  <section id="soma">
+    <h2>1. SOMA Body Model：整个生态的“公共骨架语言”</h2>
+    <p>SOMA 不是动作生成模型。它解决的是不同人体模型之间的结构不兼容：</p>
+    <ul>
+      <li>SMPL；</li>
+      <li>SMPL-X；</li>
+      <li>MHR；</li>
+      <li>Anny；</li>
+      <li>其他身份和体型模型。</li>
+    </ul>
+    <p>这些模型原本具有不同的：</p>
+    <ul>
+      <li>mesh topology；</li>
+      <li>joint hierarchy；</li>
+      <li>rest pose；</li>
+      <li>shape parameters；</li>
+      <li>pose parameters。</li>
+    </ul>
+    <p>
+      SOMA 建立 canonical body topology 和 rig，让不同人体身份可以使用同一套动作管线：
+    </p>
+    <div class="diagram"><pre>不同人的身体形状
+        ↓
+统一映射到 SOMA
+        ↓
+同一份动作可以驱动不同人物</pre></div>
+    <p>
+      这也是 Kimodo、GEM-X、BONES-SEED、SOMA Retargeter 都围绕 SOMA 接线的原因。
+      <sup><a href="#ref-2">[2]</a></sup>
+    </p>
+    <h3>对游戏开发的意义</h3>
+    <p>
+      SOMA 可以理解为一种比“大家都用 Mixamo 骨架”更系统的标准化方案：
+    </p>
+    <div class="diagram"><pre>动作生成模型
+    ↓
+SOMA 标准骨架
+    ↓
+重定向到具体角色</pre></div>
+    <div class="warning">
+      SOMA 当前不是 Godot 的官方 humanoid 标准，因此仍需要 Blender 或我们自己的 retarget adapter。
+      不能因为输出使用 SOMA，就宣称已经可以直接导入 Godot。
+    </div>
+  </section>
+
+  <section id="bones">
+    <h2>2. BONES-SEED：共同使用的动作数据层</h2>
+    <p>
+      BONES-SEED 是开放的人体／人形机器人动作数据集，公开介绍中包含：
+    </p>
+    <ul>
+      <li>142,220 个动作；</li>
+      <li>约 288 小时动作数据；</li>
+      <li>SOMA 格式的人体动作；</li>
+      <li>Unitree G1 格式的机器人动作；</li>
+      <li>自然语言描述；</li>
+      <li>时间分段和细粒度动作标注；</li>
+      <li>骨骼与动作元数据。</li>
+    </ul>
+    <p class="small">以上数字和内容属于数据集页面的外部声明，使用前须按数据集版本重新核对。<sup><a href="#ref-3">[3]</a></sup></p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>项目</th><th>BONES-SEED 的用途</th></tr></thead>
+        <tbody>
+          <tr><td>Kimodo</td><td>SEED 版本模型训练、benchmark、文本时间标注。</td></tr>
+          <tr><td>ARDY</td><td>当前公开 demo 用它采样 G1 约束；已发布权重主要训练于 Rigplay。</td></tr>
+          <tr><td>MotionBricks</td><td>训练动作语料及 G1 数据来源。</td></tr>
+          <tr><td>ProtoMotions</td><td>训练物理动作跟踪策略。</td></tr>
+          <tr><td>SONIC</td><td>训练 G1 全身控制策略。</td></tr>
+          <tr><td>SOMA Retargeter</td><td>BONES-SEED 中的 G1 动作由它从 SOMA 重定向得到。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Kimodo 另外还有训练于约 700 小时 Bones Rigplay 1 的版本，通常能力更强；
+      BONES-SEED 版本主要提供开放、可复现的训练和比较基础。<sup><a href="#ref-1">[1]</a></sup>
+    </p>
+    <div class="success">
+      因此 BONES-SEED 更像整个生态的：<strong>共同动作数据库 + 文本标注库 + SOMA/G1 对照语料。</strong>
+    </div>
+  </section>
+
+  <section id="gem">
+    <h2>3. GEM / GEM-X：从现实视频取得动作</h2>
+    <p>GEM 的方向与 Kimodo 不同。</p>
+    <div class="two-col">
+      <div class="card">
+        <strong>Kimodo</strong>
+        <div class="diagram"><pre>文本 / 关键帧 / 路径
+        ↓
+生成一个不存在的新动作</pre></div>
+      </div>
+      <div class="card">
+        <strong>GEM</strong>
+        <div class="diagram"><pre>视频 / 2D 关键点 / 音频 / 文本
+        ↓
+估计或生成 3D 人体动作</pre></div>
+      </div>
+    </div>
+    <p>
+      GEM 的核心价值是把现实视频中的动作恢复成参数化人体运动。当前 GEM 主仓库主要公开 SMPL 路线；
+      GEM-X 进一步支持 SOMA 全身骨架，包括身体、手部和面部，并提供通过 SOMA Retargeter 转换到 Unitree G1 的路径。
+      <sup><a href="#ref-4">[4]</a></sup>
+    </p>
+    <div class="diagram"><pre>真人视频
+   ↓
+GEM-X
+   ↓
+SOMA 动作
+   ↓
+SOMA Retargeter
+   ↓
+G1 动作</pre></div>
+    <h3>对游戏的可能价值</h3>
+    <div class="diagram"><pre>参考游戏视频 / 自己拍摄动作
+        ↓
+提取基础动作
+        ↓
+Blender 清理
+        ↓
+重定向给游戏角色</pre></div>
+    <p>
+      GEM 与 Kimodo 是互补的动作来源：GEM 从已有视频恢复动作；Kimodo 从文本和空间约束创造动作。
+    </p>
+  </section>
+
+  <section id="kimodo">
+    <h2>4. Kimodo：高质量离线动作作者</h2>
+    <p>
+      Kimodo 是一个 kinematic motion diffusion model，适合一次生成、修改和审阅完整动作片段，例如：
+    </p>
+    <div class="diagram"><pre>角色向左前方跑三步
+→ 在第 2 秒蹲下
+→ 右手触碰指定位置
+→ 转身
+→ 向目标方向继续前进</pre></div>
+    <p>公开项目介绍中列出的控制输入包括：</p>
+    <ul>
+      <li>文本；</li>
+      <li>完整身体关键帧；</li>
+      <li>手脚位置和旋转；</li>
+      <li>根节点路径；</li>
+      <li>waypoint；</li>
+      <li>稠密二维路径；</li>
+      <li>SOMA、G1、SMPL-X 等模型变体。</li>
+    </ul>
+    <p>Kimodo 的核心定位是：</p>
+    <div class="diagram"><pre>高质量
+  +
+强控制
+  +
+离线生成
+  +
+完整片段 authoring</pre></div>
+    <p>
+      它生成的是运动学参考动作，并不直接保证机器人不会摔倒、动作在真实关节电机上可执行、
+      物体碰撞后的动力学正确，或足底摩擦和重心始终稳定。
+      这些是后面的 ProtoMotions 和 SONIC 所处理的问题。<sup><a href="#ref-1">[1]</a></sup>
+    </p>
+  </section>
+
+  <section id="ardy">
+    <h2>5. ARDY 和 Kimodo：继承目标，不是简单“加速版权重”</h2>
+    <p>
+      公开项目定位将 ARDY 描述为在 Kimodo 的方向上继续发展，让类似 Kimodo 的控制能力进入实时交互场景。
+      Kimodo 是完整序列的离线 diffusion；ARDY 改成自回归流式生成，每次持续向未来生成一段动作，
+      并能够在运行过程中修改文本、路径和关键帧。<sup><a href="#ref-1">[1]</a></sup>
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>维度</th><th>Kimodo</th><th>ARDY</th></tr></thead>
+        <tbody>
+          <tr><td>生成方式</td><td>一次规划一段完整序列</td><td>自回归、持续向前生成</td></tr>
+          <tr><td>使用场景</td><td>离线编舞、动画资产制作</td><td>实时角色控制、交互应用</td></tr>
+          <tr><td>Prompt</td><td>生成前编排为主</td><td>运行中可更新</td></tr>
+          <tr><td>长期约束</td><td>完整时间轴约束</td><td>跨 generation window 的远期约束</td></tr>
+          <tr><td>动作表示</td><td>显式完整 motion representation</td><td>根节点显式特征 + 身体 latent</td></tr>
+          <tr><td>典型用途</td><td>Blender 前置动作生产</td><td>游戏 runtime / 交互式人物</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="warning">
+      <strong>重要边界：</strong>
+      “ARDY builds on Kimodo”不应理解为“ARDY 加载 Kimodo checkpoint 后打开实时模式”。
+      公开资料将 ARDY 定义为独立的 hybrid representation、自回归 denoiser 和独立 checkpoint 家族。
+      当前公开 ARDY 权重主要是 Core 和 G1；README 仍把 SOMA 版本写为后续提供。
+      公开资料没有证明它直接继承 Kimodo 权重。<sup><a href="#ref-5">[5]</a></sup>
+    </div>
+    <div class="diagram"><pre>Kimodo 确立：
+高质量 + 文本 + 关键帧 + 路径约束
+
+ARDY 继续解决：
+如何把同类控制能力变成实时、流式、长期运行</pre></div>
+  </section>
+
+  <section id="motionbricks">
+    <h2>6. MotionBricks：不是另一个 Kimodo，而是动作积木系统</h2>
+    <p>MotionBricks 的重点是：</p>
+    <ul>
+      <li>极快；</li>
+      <li>实时；</li>
+      <li>动作补间；</li>
+      <li>locomotion；</li>
+      <li>风格混合；</li>
+      <li>smart primitives；</li>
+      <li>在多个动作状态之间平滑连接。</li>
+    </ul>
+    <div class="diagram"><pre>Idle
+  ↓
+受伤行走
+  ↓
+下蹲移动
+  ↓
+捡起剑
+  ↓
+跨过长凳
+  ↓
+坐下</pre></div>
+    <p>
+      它使用 latent motion backbone，再把 locomotion、物体交互等能力封装为可组合的“动作积木”。
+      官方把 Kimodo 称为专注离线生成的 sibling project，而 MotionBricks 专注实时 runtime 和 robust in-betweening。
+      <sup><a href="#ref-6">[6]</a></sup>
+    </p>
+    <h3>与 SONIC 的关系</h3>
+    <p>
+      MotionBricks 位于 GR00T Whole-BodyControl 同一仓库，并被描述为补充 SONIC 的动作生成层。
+      但截至当前 README，MotionBricks 仍标记为 preview，官方把完整嵌入 GEAR-SONIC pipeline 写成目标；
+      不能仅因为二者位于同一仓库，就宣称完整 runtime 接线已经完成。<sup><a href="#ref-7">[7]</a></sup>
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Kimodo</th><th>MotionBricks</th></tr></thead>
+        <tbody>
+          <tr><td>“请生成一整段有语义的表演”</td><td>“把这些实时动作状态自然接起来”</td></tr>
+          <tr><td>离线时间轴 authoring</td><td>runtime 状态切换</td></tr>
+          <tr><td>文本和复杂约束优先</td><td>补间、locomotion、组合优先</td></tr>
+          <tr><td>重视完整片段质量</td><td>重视低延迟和连续性</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="retargeter">
+    <h2>7. SOMA Retargeter：只负责翻译，不生成动作</h2>
+    <p>当前公开职责可以概括为：</p>
+    <div class="diagram"><pre>输入：SOMA BVH 人体动作
+        ↓
+人体与机器人比例缩放、IK、关节限制、脚底稳定
+        ↓
+输出：Unitree G1 关节 CSV</pre></div>
+    <p>中间步骤包括：</p>
+    <ul>
+      <li>人体与机器人比例缩放；</li>
+      <li>多目标 IK；</li>
+      <li>关节限制；</li>
+      <li>脚底稳定；</li>
+      <li>每个自由度的限制裁剪。</li>
+    </ul>
+    <p>
+      当前公开实现明确支持 SOMA → Unitree G1 29-DOF；这不是通用的 SOMA → 任意 Blender 角色，
+      也不是 SOMA → Godot Skeleton3D。<sup><a href="#ref-8">[8]</a></sup>
+    </p>
+    <div class="diagram"><pre>Kimodo-SOMA
+   ↓
+Blender 中的 SOMA → 游戏角色 retarget
+   ↓
+GLB
+   ↓
+Godot</pre></div>
+    <p>
+      对我们的游戏项目，它提供有价值的 retarget 设计参考，但不能被当作现成的 Godot 角色转换器。
+    </p>
+  </section>
+
+  <section id="protomotions">
+    <h2>8. ProtoMotions：把“动作文件”变成“物理角色会做的动作”</h2>
+    <p>理解这一层是理解整个生态分工的关键。</p>
+    <div class="two-col">
+      <div class="card">
+        <strong>Kimodo 输出</strong>
+        <div class="diagram"><pre>第 20 帧，右脚在这里
+第 30 帧，骨盆旋转到这里
+第 40 帧，手臂达到这个姿势</pre></div>
+      </div>
+      <div class="card">
+        <strong>物理角色需要解决</strong>
+        <div class="diagram"><pre>应该给每个关节多大力矩？
+如何保持平衡？
+受到外力后如何继续跟踪？
+关节有限制怎么办？</pre></div>
+      </div>
+    </div>
+    <p>
+      ProtoMotions 是 GPU 加速的模拟与学习框架，用于训练物理角色或机器人观察参考动作，
+      并学习在物理世界中尽量完成它的关节控制策略。
+    </p>
+    <div class="diagram"><pre>物理角色 / 机器人
+        ↓
+观察参考动作
+        ↓
+学习关节控制策略
+        ↓
+在物理世界中尽量完成动作</pre></div>
+    <p>
+      ProtoMotions 已明确提供 Kimodo 数据准备路径：用 Kimodo 生成 SOMA 或 G1 参考动作，再训练一个物理跟踪策略。
+      <sup><a href="#ref-9">[9]</a></sup>
+    </p>
+    <div class="success">
+      Kimodo 负责“动作应该长什么样”；ProtoMotions 负责“如何训练一个受物理约束的身体做出它”。
+      ProtoMotions 是框架，不是单一动作生成模型，也不是现成的 Godot ragdoll 插件。
+    </div>
+  </section>
+
+  <section id="sonic">
+    <h2>9. GEAR-SONIC：已经训练好的物理机器人控制层</h2>
+    <p>
+      SONIC 是 humanoid behavior foundation model。它不是生成一份 BVH 后结束，而是持续接收参考运动或控制输入，
+      输出机器人全身控制行为。公开控制器支持的方向包括：
+    </p>
+    <ul>
+      <li>SMPL 姿势参考；</li>
+      <li>G1 动作参考；</li>
+      <li>VR 三点输入；</li>
+      <li>50 Hz 控制；</li>
+      <li>模拟与真实 G1 部署；</li>
+      <li>locomotion、爬行、跪下、起身、遥操作等。</li>
+    </ul>
+    <p><sup><a href="#ref-7">[7]</a></sup></p>
+    <h3>Kimodo → SONIC</h3>
+    <p>Kimodo 官方仓库展示了一个 proof of concept：</p>
+    <div class="diagram"><pre>Kimodo
+   ↓
+直接在 G1 骨架上生成运动学动作
+   ↓
+GEAR-SONIC
+   ↓
+在物理模拟中跟踪该动作</pre></div>
+    <p>
+      这条链清楚说明：<strong>动作生成器不等于物理控制器。</strong>
+      Kimodo 负责“想做什么动作”，SONIC 负责“物理机器人怎样执行”。
+      ARDY 也被定位为可以向 SONIC 提供运动的实时 planner：
+    </p>
+    <div class="diagram"><pre>在线文本 / waypoint
+        ↓
+ARDY 持续产生未来参考动作
+        ↓
+SONIC 跟踪
+        ↓
+G1 实际执行</pre></div>
+  </section>
+
+  <section id="game-value">
+    <h2>与“动作、物理、布娃娃”的对应关系</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>游戏概念</th><th>NVIDIA 生态对应物</th></tr></thead>
+        <tbody>
+          <tr><td>AnimationClip</td><td>Kimodo / ARDY / MotionBricks 生成的参考动作</td></tr>
+          <tr><td>通用人体骨架</td><td>SOMA</td></tr>
+          <tr><td>动作库</td><td>BONES-SEED</td></tr>
+          <tr><td>Retarget</td><td>SOMA Retargeter</td></tr>
+          <tr><td>物理训练环境</td><td>ProtoMotions</td></tr>
+          <tr><td>Active Ragdoll 控制器</td><td>概念上接近 SONIC</td></tr>
+          <tr><td>被动死亡布娃娃</td><td>没有直接对应，普通 rigid-body ragdoll 即可</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="warning">
+      <strong>SONIC 不是普通布娃娃。</strong>
+      普通被动布娃娃没有目标姿势，只接受重力、碰撞和冲量；SONIC 或 ProtoMotions 训练的策略有参考姿势，
+      会持续观察身体状态并主动输出关节控制，在受到外力后尝试恢复或继续运动。
+      因此它们更接近 Active Ragdoll + 学习型全身控制器 + 平衡策略。
+    </div>
+
+    <h2>对当前 Blender → Godot 项目的实际价值</h2>
+    <h3>现在最有价值</h3>
+    <div class="diagram"><pre>Kimodo
+  ↓
+生成离线动作
+  ↓
+Blender retarget 和清理
+  ↓
+GLB
+  ↓
+Godot AnimationTree
+  ↓
+受击时混合局部物理
+  ↓
+死亡时切换普通 ragdoll</pre></div>
+    <h3>中期可能有价值</h3>
+    <div class="diagram"><pre>ARDY
+  ↓
+根据游戏状态实时生成动作</pre></div>
+    <ul>
+      <li>动态改变行走方向；</li>
+      <li>根据 waypoint 生成移动；</li>
+      <li>运行时切换文本意图；</li>
+      <li>生成无法预先穷举的过渡动作。</li>
+    </ul>
+    <h3>更远期研究</h3>
+    <div class="diagram"><pre>MotionBricks
+  ↓
+程序化 locomotion 与动作补间
+
+ProtoMotions / SONIC 思路
+  ↓
+Godot 主动布娃娃与物理动作控制</pre></div>
+    <div class="notice">
+      不建议现在直接把 ProtoMotions 或 SONIC 接入 Godot。它们主要面向 Isaac Lab、MuJoCo、Newton、
+      强化学习训练、Unitree G1 和大规模 GPU 训练。直接迁入会把“制作动作资产”的任务膨胀成
+      “训练物理角色控制基础模型”的研究项目。
+    </div>
+
+    <h2>最终记忆表</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>项目</th><th>一句话</th></tr></thead>
+        <tbody>
+          <tr><td>SOMA</td><td>定义身体。</td></tr>
+          <tr><td>BONES-SEED</td><td>提供大量身体动作。</td></tr>
+          <tr><td>GEM</td><td>从视频中观察动作。</td></tr>
+          <tr><td>Kimodo</td><td>离线创造动作。</td></tr>
+          <tr><td>ARDY</td><td>实时持续创造动作。</td></tr>
+          <tr><td>MotionBricks</td><td>把动作像积木一样高速连接。</td></tr>
+          <tr><td>SOMA Retargeter</td><td>把人体动作翻译成 G1 动作。</td></tr>
+          <tr><td>ProtoMotions</td><td>训练物理身体学会动作。</td></tr>
+          <tr><td>SONIC</td><td>让模拟或真实机器人执行动作。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="success">
+      <strong>当前游戏主线：</strong>
+      先用 Kimodo 完成一条离线动作 → Blender → Godot 的闭环；把 ARDY 当作未来实时生成方向；
+      把 ProtoMotions/SONIC 当作主动布娃娃与物理控制的长期研究参考，而不是当前依赖。
+    </div>
+  </section>
+
+  <section id="sources">
+    <h2>外部来源与使用边界</h2>
+    <p>
+      以下链接是本参考文档使用的主要外部项目来源。链接本身是 pointer，不等于当前版本、权重、许可证、
+      数据规模或 runtime 接线已经在本地验证。
+    </p>
+    <ol>
+      <li id="ref-1"><a href="https://github.com/nv-tlabs/kimodo" target="_blank" rel="noreferrer">nv-tlabs/kimodo</a>：Kimodo 官方仓库。</li>
+      <li id="ref-2"><a href="https://github.com/NVlabs/SOMA-X/blob/main/README.md" target="_blank" rel="noreferrer">NVlabs/SOMA-X README</a>：SOMA 相关公共表示说明。</li>
+      <li id="ref-3"><a href="https://huggingface.co/datasets/bones-studio/seed" target="_blank" rel="noreferrer">bones-studio/seed</a>：BONES-SEED 数据集页面。</li>
+      <li id="ref-4"><a href="https://github.com/NVlabs/GENMO" target="_blank" rel="noreferrer">NVlabs/GENMO</a>：GEM / GEM-X 相关仓库。</li>
+      <li id="ref-5"><a href="https://github.com/nv-tlabs/ardy" target="_blank" rel="noreferrer">nv-tlabs/ardy</a>：ARDY 官方仓库。</li>
+      <li id="ref-6"><a href="https://github.com/NVlabs/GR00T-WholeBodyControl/blob/main/motionbricks/README.md" target="_blank" rel="noreferrer">GR00T Whole-BodyControl / MotionBricks README</a>：MotionBricks 说明。</li>
+      <li id="ref-7"><a href="https://github.com/NVlabs/GR00T-WholeBodyControl" target="_blank" rel="noreferrer">GR00T Whole-BodyControl</a>：GEAR-SONIC 和全身控制平台。</li>
+      <li id="ref-8"><a href="https://github.com/NVIDIA/soma-retargeter" target="_blank" rel="noreferrer">NVIDIA/soma-retargeter</a>：SOMA 到 humanoid robot 的 retarget 工具。</li>
+      <li id="ref-9"><a href="https://github.com/NVlabs/ProtoMotions/blob/main/README.md" target="_blank" rel="noreferrer">NVlabs/ProtoMotions README</a>：物理动作跟踪和策略训练框架。</li>
+    </ol>
+    <div class="warning">
+      本文不授权下载模型、不改变许可证、不承诺外部仓库的当前状态，也不替代 ARDY 或游戏仓库的测试与架构 owner。
+      任何接入决策都必须重新确认 exact repository revision、artifact identity、许可证、导出格式和可重复运行证据。
+    </div>
+  </section>
+
+  <footer>
+    M-5 external motion ecosystem reference · source tree: <code>local-motion/ardy</code> ·
+    本文是参考资料，不包含模型权重，不产生远端写入。
+    ARDY 当前本地边界见 <a href="ardy-architecture.html"><code>ardy-architecture.html</code></a>。
+  </footer>
+</main>
+</body>
+</html>

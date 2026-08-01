@@ -102,6 +102,7 @@
       <a href="#runtime-topology">运行时拓扑</a>
       <a href="#module-map">模块边界</a>
       <a href="#data-flow">数据流与契约</a>
+      <a href="#output-and-rig-boundary">输出与骨骼边界</a>
       <a href="#testing-harness">测试与 Harness</a>
       <a href="#artifact-boundary">产物与版本边界</a>
       <a href="#change-routing">变更路由</a>
@@ -175,6 +176,77 @@
           <tr><td>依赖与构建</td><td><a data-relation="evidenced-by" href="../pyproject.toml"><code>pyproject.toml</code></a>、<a data-relation="evidenced-by" href="../setup.py"><code>setup.py</code></a>、实际环境</td><td>PyTorch、Transformers、Hydra、Viser、CMake/C++ extension</td><td>把官方 Ubuntu/RTX4090 测试环境当作 Windows 本地事实</td></tr>
         </tbody>
       </table>
+    </div>
+    <h3 id="output-and-rig-boundary">输出是什么、与骨骼和角色绑定的关系</h3>
+    <p>
+      ARDY 的结果首先是针对选定 source skeleton 的一段骨骼运动序列，不是已经蒙皮到游戏角色的
+      FBX、glTF 或 Godot <code>AnimationLibrary</code>。模型内部先产生 motion representation；
+      <code>motion_rep.inverse</code> 再把它解码成可观察的关节运动。MP4 只是 viewer 播放这组数据后的展示物，
+      NPZ 才是当前本地生成器的动作交换边界。
+    </p>
+    <div class="diagram" aria-label="motion output layers">
+      <pre>文本 Prompt
+    ↓
+LLM2Vec / 文本编码器：text features（条件向量）
+    ↓
+ARDY motion model：内部 motion representation
+    ↓
+motion_rep.inverse + skeleton FK
+    ↓
+NPZ：posed_joints / local_rot_mats / global_rot_mats / root_positions / foot_contacts
+    ↓
+Viewer rig：可视化或 MP4 展示
+    ↓
+游戏角色：需要额外的 skeleton mapping、retarget、导出和 Godot 接入</pre>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>层级</th><th>当前是否绑定</th><th>准确含义</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>ARDY source skeleton</td>
+            <td class="state">是</td>
+            <td>输出依赖关节名称、joint index、父子层级、neutral pose、轴向和 FK 语义；同样的数字不能脱离 skeleton 定义解释。</td>
+          </tr>
+          <tr>
+            <td>Viewer rig / skinned mesh</td>
+            <td class="state">是</td>
+            <td>Viewer 用自己的 rig 和 skinned mesh 将关节运动显示出来；这证明的是 ARDY 到 Viewer 的可视化路径，不是游戏角色已经适配。</td>
+          </tr>
+          <tr>
+            <td>游戏角色 mesh</td>
+            <td class="deferred">否</td>
+            <td>ARDY 不自动完成游戏网格蒙皮、bind pose 对齐、骨骼轴向修正或角色比例适配。</td>
+          </tr>
+          <tr>
+            <td>游戏 skeleton retarget</td>
+            <td class="deferred">未完成</td>
+            <td>仍需要 source-to-game joint mapping、坐标系修正、root motion 规则、足底/IK 处理和可重复的导出适配器。</td>
+          </tr>
+          <tr>
+            <td>Godot 动画资产</td>
+            <td class="deferred">未完成</td>
+            <td>当前 NPZ 不是 glTF/FBX，也不是 Godot 原生动画资产；必须经过 retarget/export 和实际 Godot consumer 验证。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="two-col">
+      <div class="card">
+        <strong>骨骼绑定（skinning）</strong>
+        <span>决定角色 Mesh 如何跟随 Skeleton3D 变形。它属于游戏角色资产制作，当前不由 ARDY 负责。</span>
+      </div>
+      <div class="card">
+        <strong>动作重定向（retargeting）</strong>
+        <span>决定 ARDY source skeleton 的旋转如何映射到游戏 skeleton。ARDY 有 source skeleton、FK 和运动表示，但没有被本项目验证的通用 Godot retarget 契约。</span>
+      </div>
+    </div>
+    <div class="warning">
+      <strong>边界结论：</strong>
+      当前可以声称“ARDY 生成了 source skeleton 上的动作数据，并能在 Viewer 中播放”；
+      不能声称“动作已经绑定到我们的游戏角色”或“可以直接导入 Godot”。
+      进入游戏的最小验证链是：NPZ → source-to-game mapping → retarget/export → Godot
+      <code>Skeleton3D</code> / <code>AnimationTree</code> → 输入和 root-motion 运行时观察。
     </div>
   </section>
 
@@ -426,6 +498,8 @@ Operator / Game-tool experiment
   <footer>
     M-5 local architecture record · source tree: <code>local-motion/ardy</code> · 本文不包含模型权重，不产生远端写入。
     操作性实验记录见 <a data-relation="part-of" href="local-inference-tdd.md"><code>local-inference-tdd.md</code></a>；该文件不是第二架构根。
+    生态关系参考见 <a data-relation="references" href="nvidia-motion-ecosystem.html"><code>nvidia-motion-ecosystem.html</code></a>；
+    它是外部项目资料的参考层，不改变本文对 ARDY 当前物理边界的判断。
   </footer>
 </main>
 </body>
