@@ -1,7 +1,7 @@
-# M-3｜ARDY 本地推理与 TDD 操作记录
+# M-4｜ARDY 本地推理与 TDD 操作记录
 
-> **架构事实源：** [M-3｜ARDY Architecture & Verification Root](ardy-architecture.html)。
-> 本文件是 M-3 的本地推理实验与操作记录，不再承担 ARDY 的总体架构语义；模块职责、事实源、数据流、测试层级、版本边界和变更路由以架构 HTML 为准。
+> **架构事实源：** [M-4｜ARDY Architecture & Verification Root](ardy-architecture.html)。
+> 本文件是 M-4 的本地推理实验与操作记录，不再承担 ARDY 的总体架构语义；模块职责、事实源、数据流、测试层级、版本边界和变更路由以架构 HTML 为准。
 >
 > 本文记录 ARDY 在本机作为未来游戏动作资源生成器的最小可用开发边界。
 > 本轮是本地 Modify，不创建 PR、不写入 GitHub、不推送远端。
@@ -10,7 +10,7 @@
 
 - **物理仓库**：`local-motion/ardy`。
 - **本地分支**：`codex/ardy-local-tdd`。
-- **本轮基线 head**：`19dc2dd`（当前工作仍在本地 dirty tree，未推送）。
+- **M-4 E2E 证据 head**：`d2831e4e13d5c7b3818e5c1720e5443b80b88ea4`（当前记录仍只在本地，未推送）。
 - **父目录关系**：父目录 `local-motion/` 被 VSCode-Dir 忽略；`ardy/` 自身是独立的嵌套 Git 仓库，因此 ARDY 的版本边界以这个嵌套仓库为准。
 - **交付目标**：在浏览器 viewer 中输入 prompt、调整生成参数、生成一段 ARDY motion，并把生成会话保存到本地历史，供下一次重新加载。
 
@@ -89,6 +89,8 @@ local-motion/outputs/ardy_history/history.json
 
 `history.json` 只保留仍然存在的 `.npz` 记录；选择历史项时重新加载该 motion，而不是重新调用模型。这样历史回看不会消耗一次新的推理，也不会依赖模型当时是否已经加载。
 
+生成服务始终只提交一个 prompt，但 ARDY Core 返回的 motion 仍带有 batch 维度。M-4 将官方 CLI 的 `_select_sample(output, 0, 1)` 规则接到 Viewer 服务边界，确保持久化前把 `[1, T, J, ...]` 归一成 `[T, J, ...]`；否则 Viewer 会把 `T` 错当成关节数。
+
 viewer 的 skinning 展示路径不继承模型的全局默认 dtype：当模型把默认 dtype 设为 bfloat16 时，`ardy/viz/core_skin.py` 会把 pose 归一到 rig 的 float32 计算 dtype，避免 `BFloat16 × Float` 在播放循环中退出进程。Windows 无 symlink 权限时，loader 会在实际 HF snapshot 调用前切到 copy-based cache 模式。
 
 ## 4. TDD 契约与验证
@@ -98,7 +100,7 @@ viewer 的 skinning 展示路径不继承模型的全局默认 dtype：当模型
 目前已保护的契约：
 
 1. 显式 CPU 文本编码器设备优先于 motion model 设备；
-2. 生成服务默认把文本编码器放在 CPU，并报告实际 ARDY model 设备；
+2. 生成服务默认把文本编码器放在 CPU，并报告实际 ARDY model 设备；同时把单样本 batch 输出归一为 Viewer/NPZ 需要的时间序列形状；
 3. 生成历史包含 motion、参数清单，并可以从 manifest 重新加载；
 4. viewer skinning 接受 bfloat16 pose，并使用 float32 rig 计算；
 5. Windows HF cache 禁用 symlink snapshot 模式；
@@ -113,7 +115,26 @@ viewer 的 skinning 展示路径不继承模型的全局默认 dtype：当模型
 & "..\.venv\Scripts\python.exe" scripts\harness.py --require-large-files --viewer-url "http://localhost:2334/"
 ```
 
-快速 Harness 不重复读取全量权重；需要核对 8 个大文件时追加 `--verify-large-files`。完成条件是：测试通过、源码可编译、Git diff 可审阅，并且没有把模型缓存或生成产物加入 staged files。真实模型 smoke 必须单独记录，不可由 mock contract 或 HTTP 200 代替。
+快速 Harness 不重复读取全量权重；需要核对 8 个大文件时追加 `--verify-large-files`。完成条件是：测试通过、源码可编译、Git diff 可审阅，并且没有把模型缓存或生成产物加入 staged files。真实模型 smoke 必须单独记录，不可由 mock contract 或 HTTP 200 代替；M-4 已完成一次这样的单独记录。
+
+### 4.1 M-4 真实 E2E 结果
+
+本轮执行的是最小但真实的闭环，不把按钮点击或 HTTP 200 当成成功：
+
+```text
+Prompt → CPU LLM2Vec → CUDA ARDY Core → diffusion → postprocess
+       → NPZ → session.json/history.json → Viewer history reload
+```
+
+- 参数：`A person sprints forward quickly with a slight forward lean.`、`1s`、`20 FPS`、`1 diffusion step`、`CFG 2`、固定 seed `82415093`。
+- 阶段：UI 依次观察到 CPU 文本编码器加载、ARDY Core 加载，最终显示 `complete — session saved`；Generate 按钮在推理期间 disabled。
+- 首次失败：服务生成了 batch 形状 `[1, 100, 27, ...]`，保存后 Viewer 把第二维误判为关节数，出现 `Unsupported joint count 100`。该失败先被 RED 断言复现。
+- 最小修复：提交 `d2831e4e13d5c7b3818e5c1720e5443b80b88ea4` 复用官方 `_select_sample`；回归测试由失败转为通过。
+- 成功 session：`20260801-160927-475264`；`session.json` 记录 model、seed、duration、steps、CFG、FPS 和 20 frames；`motion.npz` 的 `posed_joints=(20,27,3)`、`global_rot_mats=(20,27,3,3)`、`root_positions=(20,3)`、`foot_contacts=(20,4)`，`load_motion` 重新加载为 27 joints。
+- 资源观察：CPU LLM2Vec 首轮加载期间 Viewer 进程工作集约从 12 GB 上升到 15.4 GB；没有 OOM、进程退出或 stderr 异常终止。这个数值是本机本次 smoke 观察，不是性能基准。
+- 全量本地验证：11 个 unittest、compileall、8 个外部 artifact SHA-256、LFS 拒绝检查和 `http://localhost:2334/` HTTP 200 均通过。
+
+这证明“文本到可回载 motion session”的资源链路已闭环；它不证明“冲刺/俯冲/前倾”语义质量，也不等于 Godot/Blender 标准动画资产导出完成。
 
 ## 5. 启动本地 viewer
 
@@ -143,11 +164,12 @@ viewer 的生成历史保存在 `local-motion/outputs/ardy_history/`，该目录
 
 ## 7. 下一停止条件
 
-本轮 Harness/框架切片在以下条件全部满足后停止：
+M-4 本轮 Harness/框架切片在以下条件全部满足后停止：
 
 - 11 个本地 unittest 契约通过（其中 5 个本地推理、5 个 Harness、1 个 architecture）；
 - `ardy`、`scripts`、`tests` 可以通过编译检查；
 - 8 个已登记大文件的字节数与 SHA-256 已完成一次显式核对；
 - 文档已记录设备、历史和 Git 边界；
+- 一次真实 CPU text encoder → ARDY → NPZ → history → Viewer E2E 已单独验证；
 - 本地提交完成但没有 push；
-- 最终报告明确区分已验证事实、真实 smoke 的失败/未完成边界和拒绝项。
+- 最终报告明确区分已验证事实、真实 smoke 的失败/未完成边界和拒绝项；下一轮转向动作质量 oracle，而不是继续扩张 Harness。
