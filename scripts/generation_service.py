@@ -12,6 +12,7 @@ not reload the 8B encoder for every request.
 from __future__ import annotations
 
 from collections.abc import Callable
+import math
 import os
 import threading
 
@@ -78,6 +79,7 @@ class ArdyGenerationService:
         seed: int | None = None,
         cfg_text: float = 2.0,
         callback: StatusCallback | None = None,
+        heading_degrees: float = 0.0,
     ) -> tuple[dict, float, str]:
         """Generate one Core motion and return ``(output, fps, model_name)``."""
         text = prompt.strip()
@@ -85,6 +87,9 @@ class ArdyGenerationService:
             raise ValueError("Prompt cannot be empty.")
         if duration <= 0:
             raise ValueError("Duration must be greater than zero.")
+        heading_degrees = float(heading_degrees)
+        if not math.isfinite(heading_degrees):
+            raise ValueError("Heading must be a finite number of degrees.")
 
         with self._lock:
             self._ensure_model(callback)
@@ -104,11 +109,18 @@ class ArdyGenerationService:
 
             patch = model.num_frames_per_token
             history_frames = _default_history_frames(fps, model.gen_horizon_len, patch)
-            self._status(callback, f"Preparing {num_frames} frames at {fps:g} FPS…")
+            self._status(
+                callback,
+                f"Preparing {num_frames} frames at {fps:g} FPS · heading {heading_degrees:g}°…",
+            )
 
             lengths = torch.tensor([num_frames], device=self.device)
             pad_mask = length_to_mask(lengths)
-            first_heading_angle = torch.zeros(1, device=self.device)
+            first_heading_angle = torch.tensor(
+                [math.radians(heading_degrees)],
+                device=self.device,
+                dtype=torch.float32,
+            )
 
             self._status(callback, f"Diffusion running · {steps} steps · CFG {cfg_text:g}…")
             with torch.no_grad():

@@ -8,6 +8,7 @@ boundary while keeping the real model call covered by the official scripts.
 from __future__ import annotations
 
 import importlib
+import math
 import os
 import sys
 from pathlib import Path
@@ -61,7 +62,11 @@ class _FakeModel:
     gen_horizon_len = 4
     skeleton = object()
 
+    def __init__(self) -> None:
+        self.last_kwargs: dict[str, object] = {}
+
     def __call__(self, *_args, **_kwargs):
+        self.last_kwargs = _kwargs
         return object()
 
 
@@ -120,6 +125,7 @@ class GenerationServiceContractTests(TestCase):
                 duration=0.5,
                 diffusion_steps=1,
                 seed=7,
+                heading_degrees=90.0,
                 callback=statuses.append,
             )
 
@@ -128,6 +134,7 @@ class GenerationServiceContractTests(TestCase):
         self.assertEqual(model_name, "ARDY-Core-RP-20FPS-Horizon40")
         self.assertIn("posed_joints", output)
         self.assertEqual(output["posed_joints"].shape, (10, 27, 3))
+        self.assertTrue(torch.allclose(fake_model.last_kwargs["first_heading_angle"], torch.tensor([math.pi / 2])))
         self.assertTrue(any("Loading ARDY Core on CPU" in status for status in statuses))
         self.assertIn("Generation complete.", statuses)
 
@@ -152,6 +159,7 @@ class HistoryContractTests(TestCase):
                     duration=0.3,
                     diffusion_steps=1,
                     cfg_text=2.0,
+                    heading_degrees=90.0,
                 )
                 visualize_module.save_history_entries([entry])
                 loaded = visualize_module.load_history_entries()
@@ -159,6 +167,7 @@ class HistoryContractTests(TestCase):
             self.assertEqual(len(loaded), 1)
             self.assertEqual(loaded[0]["id"], entry["id"])
             self.assertEqual(loaded[0]["frames"], 6)
+            self.assertEqual(loaded[0]["heading_degrees"], 90.0)
             self.assertTrue((root / entry["path"]).exists())
             self.assertTrue((root / entry["path"]).with_name("session.json").exists())
             self.assertTrue(manifest.exists())

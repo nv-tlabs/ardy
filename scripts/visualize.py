@@ -162,6 +162,7 @@ def create_history_entry(
     duration: float,
     diffusion_steps: int,
     cfg_text: float,
+    heading_degrees: float = 0.0,
 ) -> dict:
     """Persist one generated result as a self-contained session."""
     session_id = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
@@ -177,6 +178,7 @@ def create_history_entry(
         "duration": duration,
         "diffusion_steps": diffusion_steps,
         "cfg_text": cfg_text,
+        "heading_degrees": heading_degrees,
         "fps": fps,
         "frames": int(np.asarray(output["posed_joints"]).shape[0]),
         "created_at": datetime.now().isoformat(timespec="seconds"),
@@ -245,6 +247,9 @@ def main():
         gui_duration = server.gui.add_slider("Duration (seconds)", min=1.0, max=10.0, step=0.5, initial_value=5.0)
         gui_diffusion_steps = server.gui.add_slider("Diffusion steps", min=1, max=10, step=1, initial_value=10)
         gui_cfg_text = server.gui.add_slider("Text guidance (CFG)", min=0.0, max=6.0, step=0.1, initial_value=2.0)
+        gui_heading_degrees = server.gui.add_slider(
+            "Start heading (degrees)", min=-180.0, max=180.0, step=5.0, initial_value=0.0
+        )
         gui_randomize_seed = server.gui.add_checkbox("Randomize seed", initial_value=True)
         gui_seed = server.gui.add_number("Seed", initial_value=82415093)
 
@@ -291,7 +296,14 @@ def main():
     def set_generation_status(message: str) -> None:
         gui_generation_status.content = f"**Generation:** {message}"
 
-    def finish_generation(prompt: str, duration: float, steps: int, cfg_text: float, seed: int | None) -> None:
+    def finish_generation(
+        prompt: str,
+        duration: float,
+        steps: int,
+        cfg_text: float,
+        seed: int | None,
+        heading_degrees: float,
+    ) -> None:
         try:
             output, fps, model_name = generation_service.generate(
                 prompt,
@@ -299,6 +311,7 @@ def main():
                 diffusion_steps=steps,
                 seed=seed,
                 cfg_text=cfg_text,
+                heading_degrees=heading_degrees,
                 callback=set_generation_status,
             )
             entry = create_history_entry(
@@ -310,6 +323,7 @@ def main():
                 duration,
                 steps,
                 cfg_text,
+                heading_degrees,
             )
             with history_lock:
                 history_entries.insert(0, entry)
@@ -320,7 +334,8 @@ def main():
             show_file(LOCAL_MOTION_ROOT / entry["path"])
             gui_history_info.content = (
                 f"Saved session `{entry['id']}` · {entry['frames']} frames · "
-                f"{duration:g}s · {steps} steps · CFG {cfg_text:g} · seed `{seed}`"
+                f"{duration:g}s · {steps} steps · CFG {cfg_text:g} · "
+                f"heading {heading_degrees:g}° · seed `{seed}`"
             )
             set_generation_status("complete — session saved")
         except Exception as exc:
@@ -348,11 +363,12 @@ def main():
         else:
             seed = int(gui_seed.value) if gui_seed.value is not None else None
         cfg_text = float(gui_cfg_text.value)
+        heading_degrees = float(gui_heading_degrees.value)
         gui_generate.disabled = True
         gui_generate.label = "Generating…"
         thread = threading.Thread(
             target=finish_generation,
-            args=(prompt, duration, steps, cfg_text, seed),
+            args=(prompt, duration, steps, cfg_text, seed, heading_degrees),
             daemon=True,
         )
         generation_state["thread"] = thread
