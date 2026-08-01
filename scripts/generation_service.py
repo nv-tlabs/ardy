@@ -25,7 +25,7 @@ from ardy.postprocess import post_process_motion
 from ardy.skeleton import SOMASkeleton30
 from ardy.tools import seed_everything, to_numpy
 
-from generate import _default_history_frames
+from generate import _default_history_frames, _select_sample
 
 
 StatusCallback = Callable[[str], None]
@@ -141,4 +141,9 @@ class ArdyGenerationService:
                 output = model.skeleton.output_to_SOMASkeleton77(output)
 
             self._status(callback, "Generation complete.")
-            return to_numpy(output), fps, resolved_model
+            # The service always sends one prompt to the model, but the model
+            # still returns a batch-shaped output: [1, T, J, ...].  Keep the
+            # Viewer/NPZ contract identical to the official CLI by selecting
+            # that single sample before history persistence and visualization.
+            output = _select_sample(to_numpy(output), 0, 1)
+            return output, fps, resolved_model

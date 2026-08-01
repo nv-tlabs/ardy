@@ -47,10 +47,10 @@ class _FakeMotionRep:
     def inverse(self, _motion, is_normalized: bool) -> dict[str, np.ndarray]:
         assert is_normalized is True
         return {
-            "posed_joints": np.zeros((10, 27, 3), dtype=np.float32),
-            "local_rot_mats": np.zeros((10, 27, 3, 3), dtype=np.float32),
-            "root_positions": np.zeros((10, 3), dtype=np.float32),
-            "foot_contacts": np.zeros((10, 4), dtype=bool),
+            "posed_joints": np.zeros((1, 10, 27, 3), dtype=np.float32),
+            "local_rot_mats": np.zeros((1, 10, 27, 3, 3), dtype=np.float32),
+            "root_positions": np.zeros((1, 10, 3), dtype=np.float32),
+            "foot_contacts": np.zeros((1, 10, 4), dtype=bool),
         }
 
 
@@ -127,6 +127,7 @@ class GenerationServiceContractTests(TestCase):
         self.assertEqual(fps, 20.0)
         self.assertEqual(model_name, "ARDY-Core-RP-20FPS-Horizon40")
         self.assertIn("posed_joints", output)
+        self.assertEqual(output["posed_joints"].shape, (10, 27, 3))
         self.assertTrue(any("Loading ARDY Core on CPU" in status for status in statuses))
         self.assertIn("Generation complete.", statuses)
 
