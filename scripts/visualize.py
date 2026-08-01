@@ -12,7 +12,11 @@ Examples:
 """
 
 import argparse
+import json
+import secrets
+import threading
 import time
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -27,12 +31,20 @@ from ardy.skeleton import (
 )
 from ardy.viz.viser_utils import Character
 
+from generate import save_motion_npz
+from generation_service import ArdyGenerationService
+
 SKELETON_BY_NBJOINTS = {
     27: (CoreSkeleton27, "core_skin"),
     30: (SOMASkeleton30, "soma_skin"),
     34: (G1Skeleton34, "g1_stl"),
     77: (SOMASkeleton77, "soma_skin"),
 }
+
+LOCAL_MOTION_ROOT = Path(__file__).resolve().parents[2]
+HISTORY_ROOT = LOCAL_MOTION_ROOT / "outputs" / "ardy_history"
+HISTORY_MANIFEST = HISTORY_ROOT / "history.json"
+EMPTY_HISTORY_LABEL = "No generated sessions yet"
 
 
 def parse_args():
@@ -120,6 +132,63 @@ def create_character(server: viser.ViserServer, nbjoints: int) -> Character:
         )
 
 
+def load_history_entries() -> list[dict]:
+    """Load durable generated-session metadata, ignoring missing files."""
+    if not HISTORY_MANIFEST.exists():
+        return []
+    try:
+        entries = json.loads(HISTORY_MANIFEST.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    valid = []
+    for entry in entries if isinstance(entries, list) else []:
+        path = LOCAL_MOTION_ROOT / entry.get("path", "")
+        if path.exists() and path.suffix == ".npz":
+            valid.append(entry)
+    return valid
+
+
+def save_history_entries(entries: list[dict]) -> None:
+    HISTORY_ROOT.mkdir(parents=True, exist_ok=True)
+    HISTORY_MANIFEST.write_text(json.dumps(entries, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def create_history_entry(
+    output: dict,
+    fps: float,
+    prompt: str,
+    model_name: str,
+    seed: int | None,
+    duration: float,
+    diffusion_steps: int,
+    cfg_text: float,
+) -> dict:
+    """Persist one generated result as a self-contained session."""
+    session_id = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    session_dir = HISTORY_ROOT / session_id
+    session_dir.mkdir(parents=True, exist_ok=False)
+    npz_path = session_dir / "motion.npz"
+    save_motion_npz(str(npz_path), output, fps, prompt)
+    metadata = {
+        "id": session_id,
+        "prompt": prompt,
+        "model": model_name,
+        "seed": seed,
+        "duration": duration,
+        "diffusion_steps": diffusion_steps,
+        "cfg_text": cfg_text,
+        "fps": fps,
+        "frames": int(np.asarray(output["posed_joints"]).shape[0]),
+        "created_at": datetime.now().isoformat(timespec="seconds"),
+    }
+    (session_dir / "session.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+    normalized_prompt = " ".join(prompt.split())
+    short_prompt = normalized_prompt[:52] + ("…" if len(normalized_prompt) > 52 else "")
+    return {
+        **metadata,
+        "label": f"{metadata['created_at'].replace('T', ' ')} · {short_prompt}",
+        "path": str(npz_path.relative_to(LOCAL_MOTION_ROOT)),
+    }
 def main():
     args = parse_args()
     files = list_motion_files(args.path)
@@ -136,12 +205,28 @@ def main():
         infinite_grid=True,
     )
 
+    state = {"motion": load_motion(files[0]), "character": None, "clients": []}
+    gui_camera_distance = None
+    history_entries = load_history_entries()
+    history_by_label: dict[str, Path] = {}
+    history_lock = threading.Lock()
+    generation_service = ArdyGenerationService(model_name="core")
+    generation_state = {"thread": None}
+
+    def set_front_camera(client: viser.ClientHandle, frame_idx: int) -> None:
+        """Place the viewer in front of the character at roughly chest height."""
+        motion = state["motion"]
+        frame_idx = min(max(int(frame_idx), 0), motion["num_frames"] - 1)
+        root = motion["joints_pos"][frame_idx, 0].numpy()
+        distance = float(gui_camera_distance.value) if gui_camera_distance is not None else 6.0
+        client.camera.position = (float(root[0]), float(root[1] + 1.0), float(root[2] + distance))
+        client.camera.look_at = (float(root[0]), float(root[1] + 0.65), float(root[2]))
+
     @server.on_client_connect
     def _(client: viser.ClientHandle) -> None:
-        client.camera.position = (3.0, 2.0, 3.0)
-        client.camera.look_at = (0.0, 1.0, 0.0)
+        state["clients"].append(client)
+        set_front_camera(client, 0)
 
-    state = {"motion": load_motion(files[0]), "character": None}
     state["character"] = create_character(server, state["motion"]["nbjoints"])
 
     gui_info = server.gui.add_markdown("")
@@ -151,12 +236,42 @@ def main():
     gui_frame = server.gui.add_slider("Frame", min=0, max=state["motion"]["num_frames"] - 1, step=1, initial_value=0)
     gui_show_mesh = server.gui.add_checkbox("Show Mesh", initial_value=True)
     gui_show_skeleton = server.gui.add_checkbox("Show Skeleton", initial_value=state["character"].skinned_mesh is None)
+    gui_camera_follow = server.gui.add_checkbox("Front Camera Follow", initial_value=True)
+    gui_camera_distance = server.gui.add_slider("Camera Distance", min=3.0, max=15.0, step=0.5, initial_value=6.0)
+    gui_prompt = server.gui.add_text("Prompt", state["motion"]["text"])
+    gui_generate = server.gui.add_button("Generate", color="green")
+    gui_generation_status = server.gui.add_markdown("**Generation:** ready")
+    with server.gui.add_folder("Advanced settings", expand_by_default=False):
+        gui_duration = server.gui.add_slider("Duration (seconds)", min=1.0, max=10.0, step=0.5, initial_value=5.0)
+        gui_diffusion_steps = server.gui.add_slider("Diffusion steps", min=1, max=10, step=1, initial_value=10)
+        gui_cfg_text = server.gui.add_slider("Text guidance (CFG)", min=0.0, max=6.0, step=0.1, initial_value=2.0)
+        gui_randomize_seed = server.gui.add_checkbox("Randomize seed", initial_value=True)
+        gui_seed = server.gui.add_number("Seed", initial_value=82415093)
+
+    history_options = [entry["label"] for entry in history_entries] or [EMPTY_HISTORY_LABEL]
+    history_by_label.update(
+        {
+            entry["label"]: LOCAL_MOTION_ROOT / entry["path"]
+            for entry in history_entries
+        }
+    )
+    gui_history = server.gui.add_dropdown(
+        "Generation History",
+        options=history_options,
+        initial_value=history_options[0],
+    )
+    gui_history_info = server.gui.add_markdown(
+        "Sessions are saved under `outputs/ardy_history/`."
+    )
 
     def show_frame(frame_idx: int) -> None:
         motion = state["motion"]
         frame_idx = min(frame_idx, motion["num_frames"] - 1)
         contacts = motion["foot_contacts"][frame_idx] if motion["foot_contacts"] is not None else None
         state["character"].set_pose(motion["joints_pos"][frame_idx], motion["joints_rot"][frame_idx], contacts)
+        if gui_camera_follow.value:
+            for client in state["clients"]:
+                set_front_camera(client, frame_idx)
 
     def show_file(path: Path) -> None:
         motion = load_motion(path)
@@ -170,7 +285,85 @@ def main():
             f"**Prompt:** {motion['text']}  \n"
             f"**File:** {path.name} — {motion['num_frames']} frames @ {motion['fps']:g} fps"
         )
+        gui_prompt.value = motion["text"]
         show_frame(0)
+
+    def set_generation_status(message: str) -> None:
+        gui_generation_status.content = f"**Generation:** {message}"
+
+    def finish_generation(prompt: str, duration: float, steps: int, cfg_text: float, seed: int | None) -> None:
+        try:
+            output, fps, model_name = generation_service.generate(
+                prompt,
+                duration,
+                diffusion_steps=steps,
+                seed=seed,
+                cfg_text=cfg_text,
+                callback=set_generation_status,
+            )
+            entry = create_history_entry(
+                output,
+                fps,
+                prompt,
+                model_name,
+                seed,
+                duration,
+                steps,
+                cfg_text,
+            )
+            with history_lock:
+                history_entries.insert(0, entry)
+                history_by_label[entry["label"]] = LOCAL_MOTION_ROOT / entry["path"]
+                save_history_entries(history_entries)
+                gui_history.options = [item["label"] for item in history_entries]
+                gui_history.value = entry["label"]
+            show_file(LOCAL_MOTION_ROOT / entry["path"])
+            gui_history_info.content = (
+                f"Saved session `{entry['id']}` · {entry['frames']} frames · "
+                f"{duration:g}s · {steps} steps · CFG {cfg_text:g} · seed `{seed}`"
+            )
+            set_generation_status("complete — session saved")
+        except Exception as exc:
+            print(f"Generation failed: {exc}", flush=True)
+            set_generation_status(f"failed: `{type(exc).__name__}: {exc}`")
+        finally:
+            gui_generate.label = "Generate"
+            gui_generate.disabled = False
+            generation_state["thread"] = None
+
+    @gui_generate.on_click
+    def _(_event) -> None:
+        active_thread = generation_state["thread"]
+        if active_thread is not None and active_thread.is_alive():
+            return
+        prompt = str(gui_prompt.value).strip()
+        if not prompt:
+            set_generation_status("enter a prompt first")
+            return
+        duration = float(gui_duration.value)
+        steps = int(gui_diffusion_steps.value)
+        if gui_randomize_seed.value:
+            seed = secrets.randbelow(1_000_000_000)
+            gui_seed.value = seed
+        else:
+            seed = int(gui_seed.value) if gui_seed.value is not None else None
+        cfg_text = float(gui_cfg_text.value)
+        gui_generate.disabled = True
+        gui_generate.label = "Generating…"
+        thread = threading.Thread(
+            target=finish_generation,
+            args=(prompt, duration, steps, cfg_text, seed),
+            daemon=True,
+        )
+        generation_state["thread"] = thread
+        thread.start()
+
+    @gui_history.on_update
+    def _(_event) -> None:
+        path = history_by_label.get(str(gui_history.value))
+        if path is not None and path.exists():
+            show_file(path)
+            gui_history_info.content = f"Loaded session `{path.parent.name}`"
 
     @gui_frame.on_update
     def _(_event) -> None:
@@ -184,6 +377,16 @@ def main():
     def _(_event) -> None:
         if state["character"].skeleton_mesh is not None:
             state["character"].skeleton_mesh.set_visibility(gui_show_skeleton.value)
+
+    @gui_camera_follow.on_update
+    def _(_event) -> None:
+        if gui_camera_follow.value:
+            show_frame(int(gui_frame.value))
+
+    @gui_camera_distance.on_update
+    def _(_event) -> None:
+        if gui_camera_follow.value:
+            show_frame(int(gui_frame.value))
 
     if len(files) > 1:
 

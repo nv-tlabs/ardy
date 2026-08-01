@@ -150,10 +150,16 @@ def load_text_encoder(
         conf.pop("device", None)
         text_encoder = instantiate_from_dict(conf)
 
+    # The motion model and the LLM2Vec encoder do not have to share a device.
+    # In particular, the official 8B encoder can stay on CPU while ARDY's
+    # denoiser runs on the GPU.  Respect TEXT_ENCODER_DEVICE after
+    # instantiation; otherwise load_model(device="cuda") would silently move
+    # the encoder back to the GPU and defeat the documented CPU-text mode.
     if device is None:
         device = "cuda" if torch.cuda.is_available() else "cpu"
+    text_encoder_device = get_env_var("TEXT_ENCODER_DEVICE") or device
     dtype = torch.float32 if fp32 else torch.bfloat16
-    return text_encoder.to(device=device, dtype=dtype)
+    return text_encoder.to(device=text_encoder_device, dtype=dtype)
 
 
 def load_model(

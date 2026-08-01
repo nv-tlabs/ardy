@@ -3,6 +3,8 @@
 
 """Interactive-demo GUI: Model tab (split from create_gui)."""
 
+import os
+
 from ..common import *  # noqa: F401,F403
 
 
@@ -85,7 +87,11 @@ class GuiModelMixin:
                 "cpu / bfloat16",
                 "cpu / float32",
             ]
-            _text_encoder_initial = "cuda / bfloat16" if torch.cuda.is_available() else "cpu / bfloat16"
+            _env_encoder_device = os.environ.get("TEXT_ENCODER_DEVICE", "").lower()
+            _text_encoder_initial_device = (
+                "cpu" if _env_encoder_device.startswith("cpu") else ("cuda" if torch.cuda.is_available() else "cpu")
+            )
+            _text_encoder_initial = f"{_text_encoder_initial_device} / bfloat16"
             g.gui_text_encoder_mode = client.gui.add_dropdown(
                 "Text Encoder",
                 options=_text_encoder_options,

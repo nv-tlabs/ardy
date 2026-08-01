@@ -19,7 +19,9 @@ class ModelLoadingMixin:
         on each load.
         """
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        return load_text_encoder(mode="auto", device=device)
+        # Honor TEXT_ENCODER_MODE so the demo can stay fully local when the
+        # caller selected CPU embedding instead of probing a remote service.
+        return load_text_encoder(mode=None, device=device)
 
     def get_skeleton_info(self, model_skeleton):
         """Detect skeleton type from model and return appropriate class and mesh mode.
