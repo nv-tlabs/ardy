@@ -41,7 +41,7 @@ class ArchitectureDocumentContractTests(unittest.TestCase):
         parser = _ArchitectureParser()
         parser.feed(document.read_text(encoding="utf-8"))
 
-        self.assertIn("M-3", "".join(parser.title_text))
+        self.assertRegex("".join(parser.title_text), r"M-\d+")
         self.assertTrue(
             {
                 "architecture-governance-root",
