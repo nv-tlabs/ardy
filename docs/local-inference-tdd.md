@@ -1,6 +1,9 @@
-# M-1｜ARDY 本地推理与 TDD 记录
+# M-1｜ARDY 本地推理与 TDD 操作记录
 
-> 本文记录 ARDY 在本机作为 Godot 动作资源生成器的最小可用开发边界。
+> **架构事实源：** [M-2｜ARDY Architecture & Verification Root](ardy-architecture.html)。
+> 本文件是 M-1 的本地推理实验与操作记录，不再承担 ARDY 的总体架构语义；模块职责、事实源、数据流、测试层级、版本边界和变更路由以架构 HTML 为准。
+>
+> 本文记录 ARDY 在本机作为未来游戏动作资源生成器的最小可用开发边界。
 > 本轮是本地 Modify，不创建 PR、不写入 GitHub、不推送远端。
 
 ## 1. 当前边界

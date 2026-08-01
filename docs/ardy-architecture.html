@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="ARDY local project architecture, runtime boundaries, test contracts, and artifact governance." />
+  <title>M-2｜ARDY Architecture &amp; Verification Root</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1220;
+      --panel: #111b2d;
+      --panel-2: #16243a;
+      --line: #2b4262;
+      --text: #e6edf7;
+      --muted: #9fb0c7;
+      --blue: #71b7ff;
+      --cyan: #57d6c8;
+      --gold: #f2bd62;
+      --red: #ff8d8d;
+      --green: #8be28b;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 20% 0%, #182b48 0%, var(--bg) 45%);
+      color: var(--text);
+      font: 15px/1.65 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+    main { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 36px 0 72px; }
+    header { margin-bottom: 28px; }
+    h1, h2, h3 { line-height: 1.25; }
+    h1 { margin: 0 0 10px; font-size: clamp(28px, 5vw, 48px); }
+    h2 { margin: 0 0 16px; color: var(--blue); font-size: 24px; }
+    h3 { margin: 22px 0 8px; color: var(--cyan); font-size: 18px; }
+    p { margin: 8px 0 14px; }
+    a { color: var(--blue); }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: #d7e9ff; }
+    .eyebrow { color: var(--gold); letter-spacing: .12em; text-transform: uppercase; font-weight: 700; }
+    .subtitle { color: var(--muted); max-width: 920px; font-size: 17px; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border: 1px solid var(--gold); border-radius: 999px;
+      color: var(--gold); font-size: 12px; font-weight: 700; margin-right: 8px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .card, section {
+      background: color-mix(in srgb, var(--panel) 93%, transparent);
+      border: 1px solid var(--line); border-radius: 12px; padding: 22px; margin: 16px 0;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, .18);
+    }
+    .card strong { color: var(--cyan); display: block; margin-bottom: 4px; }
+    .notice { border-left: 4px solid var(--gold); background: #201d17; }
+    .warning { border-left: 4px solid var(--red); background: #24191e; }
+    .success { border-left: 4px solid var(--green); background: #14251b; }
+    .small { color: var(--muted); font-size: 13px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 760px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
+    th { color: var(--gold); background: var(--panel-2); }
+    ul, ol { margin-top: 8px; }
+    li { margin: 5px 0; }
+    .flow { display: grid; grid-template-columns: repeat(5, minmax(130px, 1fr)); gap: 8px; align-items: stretch; }
+    .flow-node { background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; padding: 12px; text-align: center; }
+    .flow-node small { display: block; color: var(--muted); margin-top: 5px; }
+    .arrow { display: grid; place-items: center; color: var(--gold); font-size: 22px; }
+    .diagram { overflow-x: auto; background: #080d17; border: 1px solid var(--line); border-radius: 8px; padding: 16px; color: #d2e6ff; }
+    .diagram pre { margin: 0; white-space: pre; line-height: 1.45; }
+    .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+    .toc a { display: inline-block; margin: 3px 12px 3px 0; }
+    .state { color: var(--green); font-weight: 700; }
+    .deferred { color: var(--gold); font-weight: 700; }
+    footer { color: var(--muted); margin-top: 26px; border-top: 1px solid var(--line); padding-top: 16px; }
+    @media (max-width: 760px) {
+      main { width: min(100% - 20px, 1180px); padding-top: 22px; }
+      .flow { grid-template-columns: 1fr; }
+      .arrow { transform: rotate(90deg); min-height: 20px; }
+      section, .card { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header id="document-summary" data-contract="vsdir.progressive-document.v1" data-region-kind="document-summary">
+    <div class="eyebrow">Local Project Architecture / Verification Root</div>
+    <h1><span class="badge">M-2</span>ARDY Architecture &amp; Verification Root</h1>
+    <p class="subtitle">
+      ARDY 的本地项目架构、运行时边界、事实源、测试契约和动作产物边界。
+      本文是 <code>local-motion/ardy</code> 嵌套 Git 仓库内的 canonical architecture document；
+      它服务于本地动作资源生成实验，不替代上层 VSCode-Dir 的 monorepo 架构，也不把实验性主张伪装成已验证事实。
+    </p>
+    <div class="grid">
+      <div class="card"><strong>项目状态</strong><span class="state">本地推理开发 / TDD 保护中</span><br /><span class="small">未进行云端写入，未执行训练。</span></div>
+      <div class="card"><strong>物理仓库</strong><code>local-motion/ardy</code><br /><span class="small">父目录 local-motion 由宿主仓库忽略。</span></div>
+      <div class="card"><strong>本轮修改</strong><code>codex/ardy-local-tdd</code><br /><span class="small">M-2 基线 head：<code>55ee35b57625a79feb8b14901147008fe958c4ef</code></span></div>
+      <div class="card"><strong>架构权限</strong><span class="state">本文维护 ARDY 本地架构语义</span><br /><span class="small">代码与运行时证据高于本文的旧摘要。</span></div>
+    </div>
+    <nav aria-label="ARDY architecture section map">
+      <a href="#architecture-governance-root">架构根</a>
+      <a href="#purpose-and-non-goals">目的与非目标</a>
+      <a href="#source-map">事实源映射</a>
+      <a href="#runtime-topology">运行时拓扑</a>
+      <a href="#module-map">模块边界</a>
+      <a href="#data-flow">数据流与契约</a>
+      <a href="#testing-harness">测试与 Harness</a>
+      <a href="#artifact-boundary">产物与版本边界</a>
+      <a href="#change-routing">变更路由</a>
+      <a href="#known-limitations">限制与下一步</a>
+    </nav>
+  </header>
+
+<main>
+  <section id="architecture-governance-root" data-region-kind="normative" data-owner="ardy-local-repository">
+    <h2>1. Architecture Governance Root / ARDY 架构根</h2>
+    <p>
+      本节声明本文的职责：为 ARDY 本地仓库提供一份可导航、可链接、可验证的架构语义入口。
+      “canonical”只表示 ARDY 仓库内部的架构文档归属，不表示本文可以覆盖物理代码、依赖版本、测试输出、权限边界或上层 monorepo 的治理规则。
+    </p>
+    <div class="notice">
+      <strong>与上层 monorepo 的关系：</strong>
+      宿主工作区的 <code>governance/monorepo-architecture.html</code> 只是上下文参考；ARDY 的模型、资产、推理和测试事实必须以本嵌套仓库的实际 tree 与运行时结果为准。
+      ARDY 不向上层仓库声明新的 owner，也不要求上层仓库跟踪 <code>local-motion/</code>。
+    </div>
+    <div class="two-col">
+      <div>
+        <h3>本文负责</h3>
+        <ul>
+          <li>ARDY 模型推理、文本编码器、motion representation、skeleton、后处理和 viewer 的职责边界；</li>
+          <li>CLI、官方 interactive demo、文本编码器 API、local viewer 之间的数据流；</li>
+          <li>测试契约、运行检查、产物格式、Git 与缓存边界；</li>
+          <li>当代码变更时应增加哪一类 RED 测试和验证证据。</li>
+        </ul>
+      </div>
+      <div>
+        <h3>本文不负责</h3>
+        <ul>
+          <li>替代 ARDY 官方 README、论文、模型权重协议或第三方依赖的许可证；</li>
+          <li>声称真实模型端到端运行、GPU 性能或动作质量已经通过，除非有对应 runtime evidence；</li>
+          <li>把 Godot/Blender retarget、FBX/glTF 导出或游戏玩法架构提前定义为 ARDY 核心职责；</li>
+          <li>把本地实验 prompt、个人授权或临时输出写入云端治理层。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="purpose-and-non-goals" data-region-kind="normative" data-owner="ardy-local-repository">
+    <h2>2. Purpose / 目的、完成定义与非目标</h2>
+    <p>
+      ARDY 项目的短期目的，是把预训练的文本到动作推理能力变成可观察、可重复、可保存的本地动作生成流程，
+      为上层 3D 动作游戏原型提供动作候选和研究反馈。长期目标可以扩展到约束动作、动作衔接和游戏资产转换，但每次扩展都必须由真实失败样本驱动。
+    </p>
+    <div class="grid">
+      <div class="card"><strong>当前 Done</strong>输入 prompt、生成一段 motion、在 viewer 中观察、显示阶段、保存参数与 NPZ、重新加载历史。</div>
+      <div class="card"><strong>长期方向</strong>动作候选筛选、实时衔接、约束生成、游戏侧 retarget 和可评估的动作质量回路。</div>
+      <div class="card"><strong class="deferred">明确延后</strong>训练、微调、重新制作 LLM2Vec/ARDY 权重、标准资产导出和 Godot 运行时接线。</div>
+    </div>
+  </section>
+
+  <section id="source-map" data-region-kind="evidence" data-owner="ardy-local-repository">
+    <h2>3. Fact-Source Map / 事实源映射</h2>
+    <p>以下优先级用于避免把 README、旧报告或模型摘要当成当前运行事实：</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>事实类别</th><th>唯一优先事实源</th><th>示例入口</th><th>禁止替代</th></tr></thead>
+        <tbody>
+          <tr><td>模型选择与下载</td><td>Git tree + model registry + loader</td><td><a data-relation="evidenced-by" href="../ardy/model/registry.py"><code>ardy/model/registry.py</code></a>、<a data-relation="evidenced-by" href="../ardy/model/load_model.py"><code>ardy/model/load_model.py</code></a></td><td>README 中的旧模型列表或未经验证的 HF claim</td></tr>
+          <tr><td>模型计算</td><td>实际 Python model implementation</td><td><a data-relation="evidenced-by" href="../ardy/model/ardy_model.py"><code>ardy/model/ardy_model.py</code></a>、autoencoder、diffusion、backbone</td><td>只根据论文图或 UI 标签推断数据流</td></tr>
+          <tr><td>文本编码器</td><td>loader、LLM2Vec wrapper、API client 与运行环境</td><td><a data-relation="evidenced-by" href="../ardy/model/load_model.py"><code>load_text_encoder</code></a>、<a data-relation="evidenced-by" href="../ardy/model/llm2vec/llm2vec_wrapper.py"><code>llm2vec_wrapper.py</code></a></td><td>把 local/api/auto、CPU/GPU 或模型许可混为一谈</td></tr>
+          <tr><td>运动表示</td><td>motion representation implementation</td><td><a data-relation="evidenced-by" href="../ardy/motion_rep/reps/ardy_motionrep.py"><code>ArdyMotionRep</code></a>、geometry、feet、stats</td><td>把 NPZ 字段误认为模型内部 latent 格式</td></tr>
+          <tr><td>骨架与 FK</td><td>skeleton classes + serialized skeleton assets</td><td><a data-relation="evidenced-by" href="../ardy/skeleton/base.py"><code>SkeletonBase</code></a>、<a data-relation="evidenced-by" href="../ardy/skeleton/registry.py"><code>registry.py</code></a>、<code>ardy/assets/skeletons/</code></td><td>仅凭 joint 数量推断 retarget 已完成</td></tr>
+          <tr><td>约束与后处理</td><td>constraint masks、postprocess 与 MotionCorrection</td><td><a data-relation="evidenced-by" href="../ardy/constraints.py"><code>ardy/constraints.py</code></a>、<a data-relation="evidenced-by" href="../ardy/postprocess.py"><code>ardy/postprocess.py</code></a>、<code>MotionCorrection/</code></td><td>把“有后处理代码”宣称为所有 skeleton 都已验证</td></tr>
+          <tr><td>本地 UI 与历史</td><td>实际 viewer/service code + ignored runtime outputs</td><td><a data-relation="evidenced-by" href="../scripts/generation_service.py"><code>generation_service.py</code></a>、<a data-relation="evidenced-by" href="../scripts/visualize.py"><code>visualize.py</code></a></td><td>截图或旧 MP4 作为当前行为事实</td></tr>
+          <tr><td>测试与检查</td><td>测试源码 + 绑定当前 tree 的命令输出</td><td><a data-relation="evidenced-by" href="../tests/test_local_ardy_contract.py"><code>tests/</code></a>、<code>unittest</code>、<code>compileall</code></td><td>“配置了 pre-commit”被误报为已经执行</td></tr>
+          <tr><td>依赖与构建</td><td><a data-relation="evidenced-by" href="../pyproject.toml"><code>pyproject.toml</code></a>、<a data-relation="evidenced-by" href="../setup.py"><code>setup.py</code></a>、实际环境</td><td>PyTorch、Transformers、Hydra、Viser、CMake/C++ extension</td><td>把官方 Ubuntu/RTX4090 测试环境当作 Windows 本地事实</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="runtime-topology" data-region-kind="topology" data-owner="ardy-local-repository">
+    <h2>4. Runtime Topology / 运行时拓扑</h2>
+    <p>ARDY 的核心是推理库；CLI、官方 interactive demo 和本地生成 viewer 是不同的调用面，不应互相伪装成同一个状态机。</p>
+    <div class="diagram">
+      <pre>
+Operator / Game-tool experiment
+        | prompt + parameters + optional constraints
+        v
++----------------------+       +-------------------------+
+| scripts/visualize.py|       | scripts/run_demo.py     |
+| local viewer + GUI  |       | official interactive UI |
++----------+-----------+       +------------+------------+
+           |                                |
+           v                                v
+     +-----+-------------------+    +-------+------------------+
+     | ArdyGenerationService   |    | interactive_demo session |
+     | lazy model + status     |    | replan + constraints    |
+     +-----+-------------------+    +-------+------------------+
+           |                                |
+           +----------------+---------------+
+                            v
+             +--------------+---------------+
+             | ardy.model.load_model      |
+             | registry + checkpoint      |
+             +--------------+---------------+
+                            |
+             +--------------+---------------+
+             | LLM2Vec / TextEncoderAPI   |&lt;---- optional API service
+             | prompt -> text features    |      :9550
+             +--------------+---------------+
+                            v
+             +--------------+---------------+
+             | Ardy autoregressive model  |
+             | autoencoder + diffusion    |
+             +--------------+---------------+
+                            v
+             +--------------+---------------+
+             | MotionRep + Skeleton/FK    |
+              | features &lt;-&gt; joint motion  |
+             +--------------+---------------+
+                            v
+             +--------------+---------------+
+             | postprocess / correction   |
+             | contacts + constraints     |
+             +--------------+---------------+
+                            v
+             NPZ / CSV / browser playback / future asset adapter
+      </pre>
+    </div>
+    <div class="grid">
+      <div class="card"><strong>文本编码器边界</strong>默认可放 CPU；输出 text features 后必须迁移到 motion model device。CPU 文本编码器不是把整个 ARDY model 变成 CPU。</div>
+      <div class="card"><strong>模型边界</strong><code>Ardy</code> 负责 autoregressive diffusion、采样和生成窗口，不负责 UI 历史目录或 Godot 资源导出。</div>
+      <div class="card"><strong>观察边界</strong>viewer 负责显示骨架/皮肤、播放、参数和历史；它不是质量评估器，也不能证明动作语义已经符合 prompt。</div>
+      <div class="card"><strong>外部边界</strong>HF checkpoint、gated LLM2Vec、C++ MotionCorrection、Viser 和 CUDA/TensorRT 都是依赖边界，必须以实际环境结果确认。</div>
+    </div>
+  </section>
+
+  <section id="module-map" data-region-kind="module-boundaries" data-owner="ardy-local-repository">
+    <h2>5. Module Map / 模块职责与禁止越界</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>模块</th><th>拥有的职责</th><th>输入 / 输出</th><th>不应拥有</th></tr></thead>
+        <tbody>
+          <tr><td><a data-relation="part-of" href="../ardy/model/registry.py"><code>model/registry.py</code></a></td><td>昵称、skeleton、horizon 到 released checkpoint 名称的解析。</td><td>model nickname / full name → canonical model folder。</td><td>下载副作用、设备迁移、UI 状态。</td></tr>
+          <tr><td><a data-relation="part-of" href="../ardy/model/load_model.py"><code>model/load_model.py</code></a></td><td>checkpoint 定位、Hydra 配置实例化、文本编码器选择和注入。</td><td>config + encoder → eval-mode <code>Ardy</code>。</td><td>历史文件、viewer camera、游戏玩法。</td></tr>
+          <tr><td><a data-relation="part-of" href="../ardy/model/ardy_model.py"><code>model/ardy_model.py</code></a></td><td>文本特征/约束/历史输入、autoregressive window、diffusion、decoder。</td><td>text features + masks + motion history → model motion representation。</td><td>NPZ 命名、浏览器 session、标准动画导出。</td></tr>
+          <tr><td><a data-relation="part-of" href="../ardy/model/llm2vec/llm2vec_wrapper.py"><code>model/llm2vec/</code></a></td><td>本地 LLM2Vec/LLM wrapper 与 prompt embedding。</td><td>text → embedding + length。</td><td>决定 motion model device；这由 loader/runtime 配置决定。</td></tr>
+          <tr><td><a data-relation="part-of" href="../ardy/motion_rep/reps/ardy_motionrep.py"><code>motion_rep/</code></a></td><td>归一化 feature layout、FK 输入输出、root/heading/velocity/contact 等转换。</td><td>joint rotations/root positions ↔ ARDY features。</td><td>模型 checkpoint 选择或 UI 交互。</td></tr>
+          <tr><td><a data-relation="part-of" href="../ardy/skeleton/base.py"><code>skeleton/</code></a></td><td>joint hierarchy、parent map、neutral pose、FK、joint semantics。</td><td>skeleton assets + rotations/root → posed joints。</td><td>自动解决不同 skeleton 的 retarget；当前没有这样的通用契约。</td></tr>
+          <tr><td><a data-relation="part-of" href="../ardy/constraints.py"><code>constraints.py</code> / <code>postprocess.py</code></a></td><td>约束数据、mask、IK/foot-contact/trajectory 修正的 Python 路径。</td><td>observed motion + masks + generated motion → corrected motion。</td><td>宣称每种约束和每个 skeleton 都已通过 runtime 验证。</td></tr>
+          <tr><td><a data-relation="part-of" href="../MotionCorrection/README.md"><code>MotionCorrection/</code></a></td><td>可选 C++/Python motion correction extension。</td><td>motion tensors + rig + thresholds → corrected tensors。</td><td>成为 Python 核心推理的必然依赖；没有编译时应有明确降级/失败证据。</td></tr>
+          <tr><td><a data-relation="part-of" href="../scripts/generation_service.py"><code>scripts/generation_service.py</code></a></td><td>本地 viewer 的 lazy loading、单 worker、参数校验、阶段状态。</td><td>prompt/parameters → numpy motion + fps + model name。</td><td>重新定义模型算法或隐藏真实设备。</td></tr>
+          <tr><td><a data-relation="part-of" href="../scripts/visualize.py"><code>scripts/visualize.py</code></a></td><td>Viser viewer、播放、镜头、生成参数、历史 manifest 和 session 回载。</td><td>NPZ / Generate event → browser scene + ignored history。</td><td>把历史记录提交到 Git 或把 UI 显示当作动作质量 oracle。</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="data-flow" data-region-kind="data-flow" data-owner="ardy-local-repository">
+    <h2>6. Data Flow / 数据流与关键契约</h2>
+    <div class="flow" aria-label="generation data flow">
+      <div class="flow-node">Prompt<small>用户文本</small></div>
+      <div class="arrow">→</div>
+      <div class="flow-node">Text Encoder<small>LLM2Vec / API</small></div>
+      <div class="arrow">→</div>
+      <div class="flow-node">ARDY Model<small>autoregressive diffusion</small></div>
+      <div class="arrow">→</div>
+      <div class="flow-node">MotionRep / FK<small>joint motion</small></div>
+      <div class="arrow">→</div>
+      <div class="flow-node">Postprocess / NPZ<small>viewer / export boundary</small></div>
+    </div>
+    <ol>
+      <li><strong>选择模型：</strong><code>resolve_model_name</code> 把昵称解析为 released model folder；loader 从 <code>CHECKPOINTS_DIR</code> 或 HF snapshot 获取配置与权重。</li>
+      <li><strong>选择文本后端：</strong><code>TEXT_ENCODER_MODE</code> 选择 <code>local</code>、<code>api</code> 或 <code>auto</code>；<code>TEXT_ENCODER_DEVICE</code> 单独控制 encoder placement。当前本地 viewer 默认 CPU 文本编码器。</li>
+      <li><strong>设备边界：</strong>文本编码器可以在 CPU；<code>Ardy._encode_text</code> 必须把得到的 features 迁移到 motion model device，不能把 CPU encoder 的位置误认为模型整体位置。</li>
+      <li><strong>条件输入：</strong>可选历史 motion、root/heading、joint position/rotation、waypoint、velocity 等约束被编码为 <code>observed_motion</code> 与 <code>motion_mask</code>。</li>
+      <li><strong>生成：</strong><code>Ardy</code> 以 autoregressive windows 运行 diffusion，使用 model 的 FPS、horizon、patch size 和 diffusion schedule。</li>
+      <li><strong>解码：</strong><code>motion_rep.inverse</code> 将内部 representation 还原为 local/global rotations、root positions、posed joints 和 foot contacts；skeleton FK 是运动空间到可视化关节的边界。</li>
+      <li><strong>修正：</strong>适用时执行 foot-contact / trajectory / constraint post-processing。G1 的 MuJoCo CSV 另由 export adapter 处理，不等同于 Godot 动画资产。</li>
+      <li><strong>持久化：</strong>生成结果保存为 NPZ，历史 session 另外保存 prompt、model、seed、duration、steps、CFG、FPS 和文件路径。历史 reload 只读取现有 NPZ，不重新推理。</li>
+    </ol>
+    <h3>NPZ 作为当前动作交换边界</h3>
+    <p>当前生成器可观察的交换格式是 NPZ，而不是 glTF/FBX：</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>字段</th><th>语义</th><th>当前消费者</th></tr></thead>
+        <tbody>
+          <tr><td><code>posed_joints</code></td><td><code>[T, J, 3]</code> 世界空间关节位置。</td><td>viewer、运动观察和质量检查。</td></tr>
+          <tr><td><code>local_rot_mats</code> / <code>global_rot_mats</code></td><td>关节旋转，用于重建或显示。</td><td>viewer、skeleton FK、后续适配器。</td></tr>
+          <tr><td><code>root_positions</code></td><td>root translation。</td><td>FK、后处理、导出转换。</td></tr>
+          <tr><td><code>foot_contacts</code></td><td>四通道接触预测。</td><td>viewer 标识和后处理。</td></tr>
+          <tr><td><code>fps</code> / <code>text</code></td><td>播放速率与 prompt provenance。</td><td>viewer、历史审计。</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="testing-harness" data-region-kind="verification" data-owner="ardy-local-repository">
+    <h2>7. Testing &amp; Harness / 测试、Harness 与完成定义</h2>
+    <p>
+      测试的职责是尽快反驳“设备路由正确、历史可回载、架构文档仍指向真实代码”等可判别主张。
+      当前测试数量很小是事实，不代表 ARDY 全部算法、动作质量或实时性能已经被覆盖。
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>层级</th><th>当前入口</th><th>保护什么</th><th>状态</th></tr></thead>
+        <tbody>
+          <tr><td>结构契约</td><td><a data-relation="verified-by" href="../tests/test_architecture_document.py"><code>tests/test_architecture_document.py</code></a></td><td>架构 root 有 section map、物理 source links、测试命令和关系标记。</td><td class="state">M-2 新增 RED→GREEN</td></tr>
+          <tr><td>本地推理契约</td><td><a data-relation="verified-by" href="../tests/test_local_ardy_contract.py"><code>tests/test_local_ardy_contract.py</code></a></td><td>CPU text encoder、实际阶段设备文本、历史 NPZ/manifest 回载。</td><td class="state">3 个契约已通过</td></tr>
+          <tr><td>C++ correction smoke</td><td><a data-relation="verified-by" href="../MotionCorrection/run_test.py"><code>MotionCorrection/run_test.py</code></a></td><td>独立 correction extension 的最小调用路径。</td><td>仅在 extension 已编译时可运行；本轮未宣称执行</td></tr>
+          <tr><td>静态编译</td><td><code>python -m compileall ardy scripts tests</code></td><td>Python 文件可被编译，捕获语法/导入前的基础错误。</td><td class="state">M-2 已通过</td></tr>
+          <tr><td>格式与提交卫生</td><td><code>git diff --cached --check</code>、pre-commit 配置</td><td>空白、文件边界和已配置的格式检查。</td><td>本轮 staged diff 已通过；完整 pre-commit 未执行</td></tr>
+          <tr><td>真实模型 smoke</td><td>viewer Generate + 本地权重/cache</td><td>真实 LLM2Vec、checkpoint、设备、时延、NPZ 和动作可观察性。</td><td class="deferred">M-2 未完成，不能声称端到端通过</td></tr>
+          <tr><td>产品动作质量</td><td>人工/可重复动作 oracle 尚未建立</td><td>“冲刺”“俯冲”“前倾”等语义是否符合目标动作。</td><td class="deferred">必须由真实失败样本驱动下一轮</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>最小可重复检查</h3>
+    <pre class="diagram"><code>&amp; "..\.venv\Scripts\python.exe" -m unittest discover -s tests -p "test_*.py" -v
+&amp; "..\.venv\Scripts\python.exe" -m compileall -q ardy scripts tests</code></pre>
+    <p class="small">命令从 ARDY 仓库根目录执行。当前环境没有 pytest，因此使用标准库 unittest；这不是对所有上游模型路径的完整替代。</p>
+    <h3>Done 的最低定义</h3>
+    <ul>
+      <li>行为变化先有能够失败的 RED 测试，再有最小实现；</li>
+      <li>测试、编译和 staged diff 检查绑定到当前本地 head；</li>
+      <li>真实模型未运行时明确写成“未验证”，不把 mock contract 说成 runtime PASS；</li>
+      <li>新增 architecture semantics 时同步更新本 HTML，并补结构契约，避免 Markdown 与 HTML 分叉；</li>
+      <li>模型缓存、权重、NPZ、MP4 和临时运行目录不进入版本控制。</li>
+    </ul>
+  </section>
+
+  <section id="artifact-boundary" data-region-kind="artifact-boundary" data-owner="ardy-local-repository">
+    <h2>8. Artifact &amp; Version Boundary / 产物与版本边界</h2>
+    <div class="two-col">
+      <div class="success">
+        <h3>纳入 ARDY 本地 Git</h3>
+        <ul>
+          <li><code>ardy/</code> 模型、表示、skeleton、约束和导出源代码；</li>
+          <li><code>scripts/</code> 生成、viewer、interactive demo 与 text encoder service；</li>
+          <li><code>tests/</code> 行为/结构契约；</li>
+          <li><code>docs/</code> canonical architecture 与经过标注的操作记录；</li>
+          <li>必要的构建描述、许可证和上游项目文件。</li>
+        </ul>
+      </div>
+      <div class="warning">
+        <h3>明确留在忽略区</h3>
+        <ul>
+          <li><code>.venv/</code>、<code>.cache/</code>、Hugging Face cache 与 checkpoint 权重；</li>
+          <li><code>local-motion/outputs/</code> 下的 NPZ、CSV、MP4、session 和 history manifest；</li>
+          <li>TensorRT engine、编译生成物、运行日志和浏览器临时状态；</li>
+          <li>父目录 local-motion 中的临时 render 脚本，除非未来明确迁移职责；</li>
+          <li>任何 GitHub PR/comment/远端 branch 写入。</li>
+        </ul>
+      </div>
+    </div>
+    <p>
+      当前分支是本地可审计的开发分支，不自动跟踪上层仓库。提交可以证明源码和测试变更，但不能证明模型权重、GPU 驱动、HF 权限或生成质量。
+    </p>
+  </section>
+
+  <section id="change-routing" data-region-kind="change-routing" data-owner="ardy-local-repository">
+    <h2>9. Change Routing / 变更路由</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>变更意图</th><th>先读/改的 owner</th><th>最低测试动作</th><th>停止条件</th></tr></thead>
+        <tbody>
+          <tr><td>模型 alias、checkpoint 或 HF/local 解析</td><td><code>model/registry.py</code> → <code>model/load_model.py</code></td><td>加入解析/加载边界测试；不下载权重作为单元测试副作用。</td><td>无法区分 registry bug 与环境/权限问题时停在事实冲突。</td></tr>
+          <tr><td>CPU/GPU 文本编码器或 API fallback</td><td><code>load_text_encoder</code>、LLM2Vec wrapper、text encoder API</td><td>验证 device、dtype、mode 选择，并保留实际 status。</td><td>没有真实环境证据时不得声称时延、显存或远端可用。</td></tr>
+          <tr><td>生成参数、阶段反馈或历史</td><td><a data-relation="executes-via" href="../scripts/generation_service.py"><code>generation_service.py</code></a> + <a data-relation="executes-via" href="../scripts/visualize.py"><code>visualize.py</code></a></td><td>先加 fake model 的 service/UI contract，再做最小实现。</td><td>只增加 UI 状态而没有实际行为变化时停止扩张。</td></tr>
+          <tr><td>motion feature layout、FK 或 skeleton</td><td><code>motion_rep/</code>、<code>skeleton/</code>、assets</td><td>用小型张量 fixture 验证 shape、root、joint hierarchy 和 inverse/FK。</td><td>joint 数量相同不能证明语义兼容；没有 mapping fixture 时不做 retarget 声称。</td></tr>
+          <tr><td>约束、foot contact 或修正</td><td><code>constraints.py</code>、<code>postprocess.py</code>、<code>MotionCorrection/</code></td><td>增加可判别的 constraint/contact oracle；区分 Python 与 C++ extension。</td><td>extension 未编译或 oracle 不区分时，不扩大治理/框架。</td></tr>
+          <tr><td>架构语义、事实源或模块关系</td><td>本文 HTML + <code>tests/test_architecture_document.py</code></td><td>先改结构契约，再改 HTML；source links 必须指向当前物理文件。</td><td>如果只是重复已有说明而没有 owner/fact delta，拒绝新增层级。</td></tr>
+          <tr><td>上层 monorepo、GitHub 或云端</td><td>不属于 ARDY local scope</td><td>需要单独明确的 subject、权限和 HumanGate。</td><td>本地 ARDY 授权不会扩展到远端写入。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="notice">
+      推荐循环：<strong>Observe tree/runtime → 写最小 RED → 最小修复 → 本地测试/compile → 更新本 HTML → 审查 staged diff → 本地提交</strong>。
+      计划、截图和历史报告是 evidence，不是比代码和测试更高的 authority。
+    </div>
+  </section>
+
+  <section id="known-limitations" data-region-kind="limitations" data-owner="ardy-local-repository">
+    <h2>10. Known Limitations / 已知限制与下一步</h2>
+    <ul>
+      <li>官方 README 的主要验证环境是 Ubuntu 22.04 + RTX 4090；Windows 本地的依赖、C++ extension、CUDA 和显存行为必须独立实测。</li>
+      <li>LLM2Vec 使用的基础模型/adapter 可能需要 Hugging Face 授权；“已登录”只能证明认证状态，不等于当前权重已完整下载或推理成功。</li>
+      <li>CPU text encoder 能降低 GPU 显存压力，但首轮加载和 prompt encoding 会慢；当前没有把时延、峰值内存或实时 FPS 写成已验证指标。</li>
+      <li>当前 viewer 的 NPZ 是动作观察边界，不是 Godot/Blender 标准动画资产；skeleton retarget、骨骼命名映射和游戏侧 root-motion 契约仍未完成。</li>
+      <li>当前 TDD 主要保护加载路由、阶段反馈、历史回载和架构文档结构；还没有真实模型动作质量 oracle。</li>
+    </ul>
+    <div class="success">
+      <strong>下一步的最高信息增益动作：</strong>
+      在不改变架构的前提下，用当前 CPU text encoder 配置实际生成一条短动作，保存 status、耗时、显存/内存观察和 NPZ 检查结果。
+      只有出现可重复失败，才继续增加 runtime smoke、shape oracle 或动作质量测试。
+    </div>
+  </section>
+
+  <footer>
+    M-2 local architecture record · source tree: <code>local-motion/ardy</code> · 本文不包含模型权重，不产生远端写入。
+    操作性实验记录见 <a data-relation="part-of" href="local-inference-tdd.md"><code>local-inference-tdd.md</code></a>；该文件不是第二架构根。
+  </footer>
+</main>
+</body>
+</html>
