@@ -1,7 +1,7 @@
-# M-4｜ARDY 本地推理与 TDD 操作记录
+# M-5｜ARDY 本地推理与 TDD 操作记录
 
-> **架构事实源：** [M-4｜ARDY Architecture & Verification Root](ardy-architecture.html)。
-> 本文件是 M-4 的本地推理实验与操作记录，不再承担 ARDY 的总体架构语义；模块职责、事实源、数据流、测试层级、版本边界和变更路由以架构 HTML 为准。
+> **架构事实源：** [M-5｜ARDY Architecture & Verification Root](ardy-architecture.html)。
+> 本文件是 M-5 的本地推理实验与操作记录，不再承担 ARDY 的总体架构语义；模块职责、事实源、数据流、测试层级、版本边界和变更路由以架构 HTML 为准。
 >
 > 本文记录 ARDY 在本机作为未来游戏动作资源生成器的最小可用开发边界。
 > 本轮是本地 Modify，不创建 PR、不写入 GitHub、不推送远端。
@@ -10,7 +10,7 @@
 
 - **物理仓库**：`local-motion/ardy`。
 - **本地分支**：`codex/ardy-local-tdd`。
-- **M-4 E2E 证据 head**：`d2831e4e13d5c7b3818e5c1720e5443b80b88ea4`（当前记录仍只在本地，未推送）。
+- **M-5 heading E2E head**：`e3bdda89e8b39820c2b2194aff7af271bb412268`（当前记录仍只在本地，未推送）。
 - **父目录关系**：父目录 `local-motion/` 被 VSCode-Dir 忽略；`ardy/` 自身是独立的嵌套 Git 仓库，因此 ARDY 的版本边界以这个嵌套仓库为准。
 - **交付目标**：在浏览器 viewer 中输入 prompt、调整生成参数、生成一段 ARDY motion，并把生成会话保存到本地历史，供下一次重新加载。
 
@@ -76,8 +76,9 @@ viewer 的 `Generate` 操作必须能报告真实阶段，而不是只显示一�
 - duration；
 - diffusion steps；
 - CFG；
+- start heading（degrees）；
 - seed；
-- loop、播放速度和前方跟随镜头。
+- 播放、帧控制和前方跟随镜头。
 
 一次成功生成会在父目录的忽略区写入一个独立 session：
 
@@ -91,6 +92,8 @@ local-motion/outputs/ardy_history/history.json
 
 生成服务始终只提交一个 prompt，但 ARDY Core 返回的 motion 仍带有 batch 维度。M-4 将官方 CLI 的 `_select_sample(output, 0, 1)` 规则接到 Viewer 服务边界，确保持久化前把 `[1, T, J, ...]` 归一成 `[T, J, ...]`；否则 Viewer 会把 `T` 错当成关节数。
 
+M-5 新增 `Start heading (degrees)`。Viewer 以 `-180°` 到 `180°` 接受用户输入，服务层校验有限数值后转换为弧度，传入 ARDY 的 `first_heading_angle`；`0°` 是模型约定的 canonical `+Z`，正角度绕 Y 轴旋转，`+90°` 对应 `+X`。原始度数同时写入 `session.json`，避免历史回放丢失生成条件。
+
 viewer 的 skinning 展示路径不继承模型的全局默认 dtype：当模型把默认 dtype 设为 bfloat16 时，`ardy/viz/core_skin.py` 会把 pose 归一到 rig 的 float32 计算 dtype，避免 `BFloat16 × Float` 在播放循环中退出进程。Windows 无 symlink 权限时，loader 会在实际 HF snapshot 调用前切到 copy-based cache 模式。
 
 ## 4. TDD 契约与验证
@@ -101,11 +104,12 @@ viewer 的 skinning 展示路径不继承模型的全局默认 dtype：当模型
 
 1. 显式 CPU 文本编码器设备优先于 motion model 设备；
 2. 生成服务默认把文本编码器放在 CPU，并报告实际 ARDY model 设备；同时把单样本 batch 输出归一为 Viewer/NPZ 需要的时间序列形状；
-3. 生成历史包含 motion、参数清单，并可以从 manifest 重新加载；
-4. viewer skinning 接受 bfloat16 pose，并使用 float32 rig 计算；
-5. Windows HF cache 禁用 symlink snapshot 模式；
-6. Harness 拒绝 LFS、验证大文件字节数/SHA、区分快速 warning 与显式完整校验；
-7. architecture HTML 仍由结构契约与 Rust reader 读取通过。
+3. 起始朝向从 degrees 转为 radians，并保存在生成历史参数清单中；
+4. 生成历史包含 motion、参数清单，并可以从 manifest 重新加载；
+5. viewer skinning 接受 bfloat16 pose，并使用 float32 rig 计算；
+6. Windows HF cache 禁用 symlink snapshot 模式；
+7. Harness 拒绝 LFS、验证大文件字节数/SHA、区分快速 warning 与显式完整校验；
+8. architecture HTML 仍由结构契约与 Rust reader 读取通过。
 
 在 ARDY 仓库根目录执行：
 
@@ -136,6 +140,16 @@ Prompt → CPU LLM2Vec → CUDA ARDY Core → diffusion → postprocess
 
 这证明“文本到可回载 motion session”的资源链路已闭环；它不证明“冲刺/俯冲/前倾”语义质量，也不等于 Godot/Blender 标准动画资产导出完成。
 
+### 4.2 M-5 起始朝向 E2E 结果
+
+- UI 控件：`Start heading (degrees)=90`；同时使用 `1s`、`1 diffusion step`、`CFG 2`、固定 seed `82415093`。
+- 阶段反馈：页面实际进入 `Loading official LLM2Vec on CPU…`，随后进入 `Diffusion running · 1 steps · CFG 2…`，最终显示 `heading 90° · session saved`。
+- 成功 session：`20260801-163219-262012`；`session.json` 与 manifest 都记录 `heading_degrees: 90.0`。
+- 产物检查：`posed_joints=(20,27,3)`、`global_rot_mats=(20,27,3,3)`、`root_positions=(20,3)`、`foot_contacts=(20,4)`；heading 参数没有破坏现有 NPZ shape/history 契约。
+- 单元层先 RED 后 GREEN：fake model 验证 `90° → π/2` 的 `first_heading_angle`，历史 contract 验证 heading 字段持久化。
+
+这证明起始朝向已经穿过 UI、生成服务、模型输入和历史记录；它还不证明动作实际移动方向的质量 oracle 已建立，下一刀进入 `num_samples` 候选生成。
+
 ## 5. 启动本地 viewer
 
 在 ARDY 仓库根目录：
@@ -164,12 +178,13 @@ viewer 的生成历史保存在 `local-motion/outputs/ardy_history/`，该目录
 
 ## 7. 下一停止条件
 
-M-4 本轮 Harness/框架切片在以下条件全部满足后停止：
+M-5 本轮 Harness/框架切片在以下条件全部满足后停止：
 
 - 11 个本地 unittest 契约通过（其中 5 个本地推理、5 个 Harness、1 个 architecture）；
 - `ardy`、`scripts`、`tests` 可以通过编译检查；
 - 8 个已登记大文件的字节数与 SHA-256 已完成一次显式核对；
 - 文档已记录设备、历史和 Git 边界；
 - 一次真实 CPU text encoder → ARDY → NPZ → history → Viewer E2E 已单独验证；
+- 一次真实 `Start heading=90°` → ARDY → NPZ → history E2E 已单独验证；
 - 本地提交完成但没有 push；
-- 最终报告明确区分已验证事实、真实 smoke 的失败/未完成边界和拒绝项；下一轮转向动作质量 oracle，而不是继续扩张 Harness。
+- 最终报告明确区分已验证事实、真实 smoke 的失败/未完成边界和拒绝项；下一轮进入 `num_samples`，而不是继续扩张 Harness。

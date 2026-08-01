@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="ARDY local project architecture, runtime boundaries, test contracts, and artifact governance." />
-  <title>M-4｜ARDY Architecture &amp; Verification Root</title>
+  <title>M-5｜ARDY Architecture &amp; Verification Root</title>
   <style>
     :root {
       color-scheme: dark;
@@ -83,7 +83,7 @@
 <body>
   <header id="document-summary" data-contract="vsdir.progressive-document.v1" data-region-kind="document-summary">
     <div class="eyebrow">Local Project Architecture / Verification Root</div>
-    <h1><span class="badge">M-4</span>ARDY Architecture &amp; Verification Root</h1>
+    <h1><span class="badge">M-5</span>ARDY Architecture &amp; Verification Root</h1>
     <p class="subtitle">
       ARDY 的本地项目架构、运行时边界、事实源、测试契约和动作产物边界。
       本文是 <code>local-motion/ardy</code> 嵌套 Git 仓库内的 canonical architecture document；
@@ -92,7 +92,7 @@
     <div class="grid">
       <div class="card"><strong>项目状态</strong><span class="state">本地推理开发 / TDD 保护中</span><br /><span class="small">未进行云端写入，未执行训练。</span></div>
       <div class="card"><strong>物理仓库</strong><code>local-motion/ardy</code><br /><span class="small">父目录 local-motion 由宿主仓库忽略。</span></div>
-      <div class="card"><strong>本轮修改</strong><code>codex/ardy-local-tdd</code><br /><span class="small">M-4 E2E 证据 head：<code>d2831e4e13d5c7b3818e5c1720e5443b80b88ea4</code></span></div>
+      <div class="card"><strong>本轮修改</strong><code>codex/ardy-local-tdd</code><br /><span class="small">M-5 heading E2E head：<code>e3bdda89e8b39820c2b2194aff7af271bb412268</code></span></div>
       <div class="card"><strong>架构权限</strong><span class="state">本文维护 ARDY 本地架构语义</span><br /><span class="small">代码与运行时证据高于本文的旧摘要。</span></div>
     </div>
     <nav aria-label="ARDY architecture section map">
@@ -275,11 +275,11 @@ Operator / Game-tool experiment
       <li><strong>选择模型：</strong><code>resolve_model_name</code> 把昵称解析为 released model folder；loader 从 <code>CHECKPOINTS_DIR</code> 或 HF snapshot 获取配置与权重。</li>
       <li><strong>选择文本后端：</strong><code>TEXT_ENCODER_MODE</code> 选择 <code>local</code>、<code>api</code> 或 <code>auto</code>；<code>TEXT_ENCODER_DEVICE</code> 单独控制 encoder placement。当前本地 viewer 默认 CPU 文本编码器。</li>
       <li><strong>设备边界：</strong>文本编码器可以在 CPU；<code>Ardy._encode_text</code> 必须把得到的 features 迁移到 motion model device，不能把 CPU encoder 的位置误认为模型整体位置。</li>
-      <li><strong>条件输入：</strong>可选历史 motion、root/heading、joint position/rotation、waypoint、velocity 等约束被编码为 <code>observed_motion</code> 与 <code>motion_mask</code>。</li>
+      <li><strong>条件输入：</strong>当前 Viewer 把起始朝向（UI 度数）转换为模型需要的弧度 <code>first_heading_angle</code>；未来的历史 motion、root/heading、joint position/rotation、waypoint、velocity 等约束被编码为 <code>observed_motion</code> 与 <code>motion_mask</code>。</li>
       <li><strong>生成：</strong><code>Ardy</code> 以 autoregressive windows 运行 diffusion，使用 model 的 FPS、horizon、patch size 和 diffusion schedule。</li>
       <li><strong>解码：</strong><code>motion_rep.inverse</code> 将内部 representation 还原为 local/global rotations、root positions、posed joints 和 foot contacts；skeleton FK 是运动空间到可视化关节的边界。</li>
       <li><strong>修正：</strong>适用时执行 foot-contact / trajectory / constraint post-processing。G1 的 MuJoCo CSV 另由 export adapter 处理，不等同于 Godot 动画资产。</li>
-      <li><strong>持久化：</strong>生成结果保存为 NPZ，历史 session 另外保存 prompt、model、seed、duration、steps、CFG、FPS 和文件路径。历史 reload 只读取现有 NPZ，不重新推理。</li>
+      <li><strong>持久化：</strong>生成结果保存为 NPZ，历史 session 另外保存 prompt、model、seed、duration、steps、CFG、起始朝向度数、FPS 和文件路径。历史 reload 只读取现有 NPZ，不重新推理。</li>
     </ol>
     <h3>NPZ 作为当前动作交换边界</h3>
     <p>当前生成器可观察的交换格式是 NPZ，而不是 glTF/FBX：</p>
@@ -309,14 +309,14 @@ Operator / Game-tool experiment
         <thead><tr><th>层级</th><th>当前入口</th><th>保护什么</th><th>状态</th></tr></thead>
         <tbody>
           <tr><td>结构契约</td><td><a data-relation="verified-by" href="../tests/test_architecture_document.py"><code>tests/test_architecture_document.py</code></a></td><td>架构 root 有 section map、物理 source links、测试命令和关系标记。</td><td class="state">M-3 基线 RED→GREEN</td></tr>
-          <tr><td>本地推理契约</td><td><a data-relation="verified-by" href="../tests/test_local_ardy_contract.py"><code>tests/test_local_ardy_contract.py</code></a></td><td>CPU text encoder、实际阶段设备文本、单样本 batch 输出归一、历史 NPZ/manifest 回载、bfloat16 pose 到 float32 viewer rig 的边界、Windows HF cache 配置。</td><td class="state">5 个契约已通过；M-4 增加 batch 回归断言</td></tr>
+          <tr><td>本地推理契约</td><td><a data-relation="verified-by" href="../tests/test_local_ardy_contract.py"><code>tests/test_local_ardy_contract.py</code></a></td><td>CPU text encoder、实际阶段设备文本、单样本 batch 输出归一、起始朝向的度数→弧度、历史 NPZ/manifest 回载、bfloat16 pose 到 float32 viewer rig 的边界、Windows HF cache 配置。</td><td class="state">5 个契约已通过；M-5 增加 heading 回归断言</td></tr>
           <tr><td>Harness 契约</td><td><a data-relation="verified-by" href="../tests/test_harness_contract.py"><code>tests/test_harness_contract.py</code></a> + <a data-relation="executes-via" href="../scripts/harness.py"><code>scripts/harness.py</code></a></td><td>LFS 拒绝、manifest 字节数/SHA 漂移、外部 cache 缺失的快速层 warning、显式完整校验和统一检查入口。</td><td class="state">5 个契约已通过</td></tr>
           <tr><td>大文件 hash 验证</td><td><a data-relation="verified-by" href="../docs/large-files.json"><code>docs/large-files.json</code></a></td><td>8 个 ARDY/LLM2Vec/Llama 完整 safetensors artifact 的大小与 SHA-256。</td><td class="state">M-4 显式核对通过；默认快速层不重复读全量权重</td></tr>
           <tr><td>C++ correction smoke</td><td><a data-relation="verified-by" href="../MotionCorrection/run_test.py"><code>MotionCorrection/run_test.py</code></a></td><td>独立 correction extension 的最小调用路径。</td><td>仅在 extension 已编译时可运行；本轮未宣称执行</td></tr>
-          <tr><td>静态编译</td><td><code>python -m compileall ardy scripts tests</code></td><td>Python 文件可被编译，捕获语法/导入前的基础错误。</td><td class="state">M-4 已通过</td></tr>
-          <tr><td>格式与提交卫生</td><td><code>git diff --cached --check</code>、pre-commit 配置</td><td>空白、文件边界和已配置的格式检查。</td><td>M-4 提交前执行；完整 pre-commit 未执行</td></tr>
-          <tr><td>viewer HTTP health</td><td><code>scripts/harness.py --viewer-url http://localhost:2334/</code></td><td>确认本地端口可达并返回非空 HTTP 200 页面。</td><td class="state">M-4 已通过；不等同于动态 UI 或真实生成通过</td></tr>
-          <tr><td>真实模型 smoke</td><td>viewer Generate + 本地权重/cache</td><td>真实 LLM2Vec、checkpoint、设备、时延、NPZ 和动作可观察性。</td><td class="state">M-4 通过：20 frames、27 joints、session.json/history.json 可回载</td></tr>
+          <tr><td>静态编译</td><td><code>python -m compileall ardy scripts tests</code></td><td>Python 文件可被编译，捕获语法/导入前的基础错误。</td><td class="state">M-5 已通过</td></tr>
+          <tr><td>格式与提交卫生</td><td><code>git diff --cached --check</code>、pre-commit 配置</td><td>空白、文件边界和已配置的格式检查。</td><td>M-5 提交前执行；完整 pre-commit 未执行</td></tr>
+          <tr><td>viewer HTTP health</td><td><code>scripts/harness.py --viewer-url http://localhost:2334/</code></td><td>确认本地端口可达并返回非空 HTTP 200 页面。</td><td class="state">M-5 已通过；不等同于动态 UI 或真实生成通过</td></tr>
+          <tr><td>真实模型 smoke</td><td>viewer Generate + 本地权重/cache</td><td>真实 LLM2Vec、checkpoint、设备、时延、NPZ 和动作可观察性。</td><td class="state">M-5 通过：20 frames、27 joints、heading 90°、session.json/history.json 可回载</td></tr>
           <tr><td>产品动作质量</td><td>人工/可重复动作 oracle 尚未建立</td><td>“冲刺”“俯冲”“前倾”等语义是否符合目标动作。</td><td class="deferred">必须由真实失败样本驱动下一轮</td></tr>
         </tbody>
       </table>
@@ -331,6 +331,14 @@ Operator / Game-tool experiment
       重跑后 session <code>20260801-160927-475264</code> 生成
       <code>20 × 27 × 3</code> 的可加载 NPZ，Viewer 显示
       <code>complete — session saved</code>。本证据证明资源链路闭环，不证明“冲刺”语义或动作质量已通过。
+    </div>
+    <div class="success">
+      <strong>M-5 起始朝向 E2E 证据：</strong>
+      在同一条真实链路中将 UI 的 <code>Start heading (degrees)=90</code> 传入模型，
+      使用 <code>1s / 1 diffusion step / CFG 2 / seed 82415093</code> 生成 session
+      <code>20260801-163219-262012</code>。UI 显示
+      <code>heading 90° · session saved</code>；元数据记录
+      <code>heading_degrees=90.0</code>，NPZ 仍为 <code>20 × 27 × 3</code>，说明该参数已穿过 UI、service、模型调用和历史持久化边界。
     </div>
     <h3>最小可重复检查</h3>
     <pre class="diagram"><code>&amp; "..\.venv\Scripts\python.exe" -m unittest discover -s tests -p "test_*.py" -v
@@ -407,16 +415,16 @@ Operator / Game-tool experiment
       <li>CPU text encoder 能降低 GPU 显存压力，但首轮加载和 prompt encoding 会慢；当前没有把时延、峰值内存或实时 FPS 写成已验证指标。</li>
       <li>当前 viewer 的 NPZ 是动作观察边界，不是 Godot/Blender 标准动画资产；skeleton retarget、骨骼命名映射和游戏侧 root-motion 契约仍未完成。</li>
       <li>当前 TDD 主要保护加载路由、阶段反馈、历史回载、架构文档结构和 artifact ledger；还没有真实模型动作质量 oracle。</li>
-      <li><code>http://localhost:2334/</code> 的 M-4 实例已经完成一次真实 Generate 和 history 回载；CPU LLM2Vec 首轮加载约占用 15 GB 进程工作集，当前没有把这次单机观察泛化成性能基准。</li>
+      <li><code>http://localhost:2334/</code> 的 M-5 实例已经完成一次真实 Generate 和 90° heading history 回载；CPU LLM2Vec 首轮加载约占用 15 GB 进程工作集，当前没有把这次单机观察泛化成性能基准。</li>
     </ul>
     <div class="success">
       <strong>下一步的最高信息增益动作：</strong>
-      为“前倾冲刺 / 俯冲 / dodge”等游戏动作建立可判别的动作质量 oracle；继续保留真实生成与 shape/history 检查，不把一次 Viewer 成功误报为语义质量通过。
+      进入第二优先级：加入 <code>num_samples</code> 候选生成与候选历史分组；继续保留 heading、shape/history 和真实生成检查，不把一次 Viewer 成功误报为语义质量通过。
     </div>
   </section>
 
   <footer>
-    M-4 local architecture record · source tree: <code>local-motion/ardy</code> · 本文不包含模型权重，不产生远端写入。
+    M-5 local architecture record · source tree: <code>local-motion/ardy</code> · 本文不包含模型权重，不产生远端写入。
     操作性实验记录见 <a data-relation="part-of" href="local-inference-tdd.md"><code>local-inference-tdd.md</code></a>；该文件不是第二架构根。
   </footer>
 </main>
