@@ -41,7 +41,7 @@ class ArchitectureDocumentContractTests(unittest.TestCase):
         parser = _ArchitectureParser()
         parser.feed(document.read_text(encoding="utf-8"))
 
-        self.assertIn("M-2", "".join(parser.title_text))
+        self.assertIn("M-3", "".join(parser.title_text))
         self.assertTrue(
             {
                 "architecture-governance-root",
@@ -61,9 +61,13 @@ class ArchitectureDocumentContractTests(unittest.TestCase):
             "../ardy/model/ardy_model.py",
             "../ardy/motion_rep/reps/ardy_motionrep.py",
             "../ardy/skeleton/base.py",
+            "../ardy/viz/core_skin.py",
             "../scripts/generation_service.py",
             "../scripts/visualize.py",
+            "../scripts/harness.py",
             "../tests/test_local_ardy_contract.py",
+            "../tests/test_harness_contract.py",
+            "../docs/large-files.json",
         }
         self.assertTrue(required_sources.issubset(parser.links))
 
@@ -75,6 +79,9 @@ class ArchitectureDocumentContractTests(unittest.TestCase):
         self.assertIn('data-contract="vsdir.progressive-document.v1"', html)
         self.assertIn("<nav", html)
         self.assertIn('data-relation="', html)
+        self.assertIn("SHA-256", html)
+        self.assertIn("large-file-manifest", html)
+        self.assertIn("LFS", html)
         self.assertIn("unittest", html)
         self.assertIn("compileall", html)
 

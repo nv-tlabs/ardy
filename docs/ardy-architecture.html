@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="ARDY local project architecture, runtime boundaries, test contracts, and artifact governance." />
-  <title>M-2｜ARDY Architecture &amp; Verification Root</title>
+  <title>M-3｜ARDY Architecture &amp; Verification Root</title>
   <style>
     :root {
       color-scheme: dark;
@@ -83,7 +83,7 @@
 <body>
   <header id="document-summary" data-contract="vsdir.progressive-document.v1" data-region-kind="document-summary">
     <div class="eyebrow">Local Project Architecture / Verification Root</div>
-    <h1><span class="badge">M-2</span>ARDY Architecture &amp; Verification Root</h1>
+    <h1><span class="badge">M-3</span>ARDY Architecture &amp; Verification Root</h1>
     <p class="subtitle">
       ARDY 的本地项目架构、运行时边界、事实源、测试契约和动作产物边界。
       本文是 <code>local-motion/ardy</code> 嵌套 Git 仓库内的 canonical architecture document；
@@ -92,7 +92,7 @@
     <div class="grid">
       <div class="card"><strong>项目状态</strong><span class="state">本地推理开发 / TDD 保护中</span><br /><span class="small">未进行云端写入，未执行训练。</span></div>
       <div class="card"><strong>物理仓库</strong><code>local-motion/ardy</code><br /><span class="small">父目录 local-motion 由宿主仓库忽略。</span></div>
-      <div class="card"><strong>本轮修改</strong><code>codex/ardy-local-tdd</code><br /><span class="small">M-2 基线 head：<code>55ee35b57625a79feb8b14901147008fe958c4ef</code></span></div>
+      <div class="card"><strong>本轮修改</strong><code>codex/ardy-local-tdd</code><br /><span class="small">M-3 基线 head：<code>19dc2dd</code></span></div>
       <div class="card"><strong>架构权限</strong><span class="state">本文维护 ARDY 本地架构语义</span><br /><span class="small">代码与运行时证据高于本文的旧摘要。</span></div>
     </div>
     <nav aria-label="ARDY architecture section map">
@@ -169,8 +169,9 @@
           <tr><td>运动表示</td><td>motion representation implementation</td><td><a data-relation="evidenced-by" href="../ardy/motion_rep/reps/ardy_motionrep.py"><code>ArdyMotionRep</code></a>、geometry、feet、stats</td><td>把 NPZ 字段误认为模型内部 latent 格式</td></tr>
           <tr><td>骨架与 FK</td><td>skeleton classes + serialized skeleton assets</td><td><a data-relation="evidenced-by" href="../ardy/skeleton/base.py"><code>SkeletonBase</code></a>、<a data-relation="evidenced-by" href="../ardy/skeleton/registry.py"><code>registry.py</code></a>、<code>ardy/assets/skeletons/</code></td><td>仅凭 joint 数量推断 retarget 已完成</td></tr>
           <tr><td>约束与后处理</td><td>constraint masks、postprocess 与 MotionCorrection</td><td><a data-relation="evidenced-by" href="../ardy/constraints.py"><code>ardy/constraints.py</code></a>、<a data-relation="evidenced-by" href="../ardy/postprocess.py"><code>ardy/postprocess.py</code></a>、<code>MotionCorrection/</code></td><td>把“有后处理代码”宣称为所有 skeleton 都已验证</td></tr>
-          <tr><td>本地 UI 与历史</td><td>实际 viewer/service code + ignored runtime outputs</td><td><a data-relation="evidenced-by" href="../scripts/generation_service.py"><code>generation_service.py</code></a>、<a data-relation="evidenced-by" href="../scripts/visualize.py"><code>visualize.py</code></a></td><td>截图或旧 MP4 作为当前行为事实</td></tr>
-          <tr><td>测试与检查</td><td>测试源码 + 绑定当前 tree 的命令输出</td><td><a data-relation="evidenced-by" href="../tests/test_local_ardy_contract.py"><code>tests/</code></a>、<code>unittest</code>、<code>compileall</code></td><td>“配置了 pre-commit”被误报为已经执行</td></tr>
+          <tr><td>本地 UI 与历史</td><td>实际 viewer/service code + ignored runtime outputs</td><td><a data-relation="evidenced-by" href="../scripts/generation_service.py"><code>generation_service.py</code></a>、<a data-relation="evidenced-by" href="../scripts/visualize.py"><code>visualize.py</code></a>、<a data-relation="evidenced-by" href="../ardy/viz/core_skin.py"><code>viz/core_skin.py</code></a></td><td>截图或旧 MP4 作为当前行为事实</td></tr>
+          <tr><td>测试与检查</td><td>测试源码 + 绑定当前 tree 的命令输出</td><td><a data-relation="evidenced-by" href="../tests/test_local_ardy_contract.py"><code>tests/</code></a>、<a data-relation="evidenced-by" href="../scripts/harness.py"><code>scripts/harness.py</code></a>、<code>unittest</code>、<code>compileall</code></td><td>“配置了 pre-commit”被误报为已经执行</td></tr>
+          <tr><td>大文件身份</td><td>SHA-256 ledger + 本地 runtime cache</td><td><a data-relation="evidenced-by" href="../docs/large-files.json"><code>docs/large-files.json</code></a>、<a data-relation="evidenced-by" href="../tests/test_harness_contract.py"><code>test_harness_contract.py</code></a></td><td>把 hash 当作文件分发、许可或动作质量证明</td></tr>
           <tr><td>依赖与构建</td><td><a data-relation="evidenced-by" href="../pyproject.toml"><code>pyproject.toml</code></a>、<a data-relation="evidenced-by" href="../setup.py"><code>setup.py</code></a>、实际环境</td><td>PyTorch、Transformers、Hydra、Viser、CMake/C++ extension</td><td>把官方 Ubuntu/RTX4090 测试环境当作 Windows 本地事实</td></tr>
         </tbody>
       </table>
@@ -246,10 +247,12 @@ Operator / Game-tool experiment
           <tr><td><a data-relation="part-of" href="../ardy/model/llm2vec/llm2vec_wrapper.py"><code>model/llm2vec/</code></a></td><td>本地 LLM2Vec/LLM wrapper 与 prompt embedding。</td><td>text → embedding + length。</td><td>决定 motion model device；这由 loader/runtime 配置决定。</td></tr>
           <tr><td><a data-relation="part-of" href="../ardy/motion_rep/reps/ardy_motionrep.py"><code>motion_rep/</code></a></td><td>归一化 feature layout、FK 输入输出、root/heading/velocity/contact 等转换。</td><td>joint rotations/root positions ↔ ARDY features。</td><td>模型 checkpoint 选择或 UI 交互。</td></tr>
           <tr><td><a data-relation="part-of" href="../ardy/skeleton/base.py"><code>skeleton/</code></a></td><td>joint hierarchy、parent map、neutral pose、FK、joint semantics。</td><td>skeleton assets + rotations/root → posed joints。</td><td>自动解决不同 skeleton 的 retarget；当前没有这样的通用契约。</td></tr>
+          <tr><td><a data-relation="part-of" href="../ardy/viz/core_skin.py"><code>viz/core_skin.py</code></a></td><td>把 motion pose 转成 viewer rig 的 skinned vertices，并固定 presentation 计算 dtype。</td><td>joint pose + float32 rig → skinned mesh vertices。</td><td>改变模型推理 dtype、替代动作质量判断或成为 Godot retarget 层。</td></tr>
           <tr><td><a data-relation="part-of" href="../ardy/constraints.py"><code>constraints.py</code> / <code>postprocess.py</code></a></td><td>约束数据、mask、IK/foot-contact/trajectory 修正的 Python 路径。</td><td>observed motion + masks + generated motion → corrected motion。</td><td>宣称每种约束和每个 skeleton 都已通过 runtime 验证。</td></tr>
           <tr><td><a data-relation="part-of" href="../MotionCorrection/README.md"><code>MotionCorrection/</code></a></td><td>可选 C++/Python motion correction extension。</td><td>motion tensors + rig + thresholds → corrected tensors。</td><td>成为 Python 核心推理的必然依赖；没有编译时应有明确降级/失败证据。</td></tr>
           <tr><td><a data-relation="part-of" href="../scripts/generation_service.py"><code>scripts/generation_service.py</code></a></td><td>本地 viewer 的 lazy loading、单 worker、参数校验、阶段状态。</td><td>prompt/parameters → numpy motion + fps + model name。</td><td>重新定义模型算法或隐藏真实设备。</td></tr>
           <tr><td><a data-relation="part-of" href="../scripts/visualize.py"><code>scripts/visualize.py</code></a></td><td>Viser viewer、播放、镜头、生成参数、历史 manifest 和 session 回载。</td><td>NPZ / Generate event → browser scene + ignored history。</td><td>把历史记录提交到 Git 或把 UI 显示当作动作质量 oracle。</td></tr>
+          <tr><td><a data-relation="part-of" href="../scripts/harness.py"><code>scripts/harness.py</code></a></td><td>协调快速验证、可选 viewer HTTP health 和显式 SHA-256 artifact 验证。</td><td>repo tree + manifest + optional URL → bounded pass/fail report。</td><td>自动下载、上传、改写 manifest、管理 Git/LFS 或替代产品动作 oracle。</td></tr>
         </tbody>
       </table>
     </div>
@@ -299,17 +302,21 @@ Operator / Game-tool experiment
     <p>
       测试的职责是尽快反驳“设备路由正确、历史可回载、架构文档仍指向真实代码”等可判别主张。
       当前测试数量很小是事实，不代表 ARDY 全部算法、动作质量或实时性能已经被覆盖。
+      大文件身份使用 <code>ardy.large-file-manifest.v1</code>；它是 SHA-256 evidence ledger，不是文件分发层。
     </p>
     <div class="table-wrap">
       <table>
         <thead><tr><th>层级</th><th>当前入口</th><th>保护什么</th><th>状态</th></tr></thead>
         <tbody>
-          <tr><td>结构契约</td><td><a data-relation="verified-by" href="../tests/test_architecture_document.py"><code>tests/test_architecture_document.py</code></a></td><td>架构 root 有 section map、物理 source links、测试命令和关系标记。</td><td class="state">M-2 新增 RED→GREEN</td></tr>
-          <tr><td>本地推理契约</td><td><a data-relation="verified-by" href="../tests/test_local_ardy_contract.py"><code>tests/test_local_ardy_contract.py</code></a></td><td>CPU text encoder、实际阶段设备文本、历史 NPZ/manifest 回载。</td><td class="state">3 个契约已通过</td></tr>
+          <tr><td>结构契约</td><td><a data-relation="verified-by" href="../tests/test_architecture_document.py"><code>tests/test_architecture_document.py</code></a></td><td>架构 root 有 section map、物理 source links、测试命令和关系标记。</td><td class="state">M-3 RED→GREEN</td></tr>
+          <tr><td>本地推理契约</td><td><a data-relation="verified-by" href="../tests/test_local_ardy_contract.py"><code>tests/test_local_ardy_contract.py</code></a></td><td>CPU text encoder、实际阶段设备文本、历史 NPZ/manifest 回载、bfloat16 pose 到 float32 viewer rig 的边界、Windows HF cache 配置。</td><td class="state">5 个契约已通过</td></tr>
+          <tr><td>Harness 契约</td><td><a data-relation="verified-by" href="../tests/test_harness_contract.py"><code>tests/test_harness_contract.py</code></a> + <a data-relation="executes-via" href="../scripts/harness.py"><code>scripts/harness.py</code></a></td><td>LFS 拒绝、manifest 字节数/SHA 漂移、外部 cache 缺失的快速层 warning、显式完整校验和统一检查入口。</td><td class="state">5 个契约已通过</td></tr>
+          <tr><td>大文件 hash 验证</td><td><a data-relation="verified-by" href="../docs/large-files.json"><code>docs/large-files.json</code></a></td><td>8 个 ARDY/LLM2Vec/Llama 完整 safetensors artifact 的大小与 SHA-256。</td><td class="state">M-3 已计算；默认快速层不重复读全量权重</td></tr>
           <tr><td>C++ correction smoke</td><td><a data-relation="verified-by" href="../MotionCorrection/run_test.py"><code>MotionCorrection/run_test.py</code></a></td><td>独立 correction extension 的最小调用路径。</td><td>仅在 extension 已编译时可运行；本轮未宣称执行</td></tr>
-          <tr><td>静态编译</td><td><code>python -m compileall ardy scripts tests</code></td><td>Python 文件可被编译，捕获语法/导入前的基础错误。</td><td class="state">M-2 已通过</td></tr>
-          <tr><td>格式与提交卫生</td><td><code>git diff --cached --check</code>、pre-commit 配置</td><td>空白、文件边界和已配置的格式检查。</td><td>本轮 staged diff 已通过；完整 pre-commit 未执行</td></tr>
-          <tr><td>真实模型 smoke</td><td>viewer Generate + 本地权重/cache</td><td>真实 LLM2Vec、checkpoint、设备、时延、NPZ 和动作可观察性。</td><td class="deferred">M-2 未完成，不能声称端到端通过</td></tr>
+          <tr><td>静态编译</td><td><code>python -m compileall ardy scripts tests</code></td><td>Python 文件可被编译，捕获语法/导入前的基础错误。</td><td class="state">M-3 已通过</td></tr>
+          <tr><td>格式与提交卫生</td><td><code>git diff --cached --check</code>、pre-commit 配置</td><td>空白、文件边界和已配置的格式检查。</td><td>M-3 提交前执行；完整 pre-commit 未执行</td></tr>
+          <tr><td>viewer HTTP health</td><td><code>scripts/harness.py --viewer-url http://localhost:2334/</code></td><td>确认本地端口可达并返回非空 HTTP 200 页面。</td><td class="state">M-3 已通过；不等同于动态 UI 或真实生成通过</td></tr>
+          <tr><td>真实模型 smoke</td><td>viewer Generate + 本地权重/cache</td><td>真实 LLM2Vec、checkpoint、设备、时延、NPZ 和动作可观察性。</td><td class="deferred">M-3 未完成：已捕获并修复 dtype 与 Windows symlink 失败；修复后的实例尚未稳定产出 history，不能声称端到端通过</td></tr>
           <tr><td>产品动作质量</td><td>人工/可重复动作 oracle 尚未建立</td><td>“冲刺”“俯冲”“前倾”等语义是否符合目标动作。</td><td class="deferred">必须由真实失败样本驱动下一轮</td></tr>
         </tbody>
       </table>
@@ -317,7 +324,7 @@ Operator / Game-tool experiment
     <h3>最小可重复检查</h3>
     <pre class="diagram"><code>&amp; "..\.venv\Scripts\python.exe" -m unittest discover -s tests -p "test_*.py" -v
 &amp; "..\.venv\Scripts\python.exe" -m compileall -q ardy scripts tests</code></pre>
-    <p class="small">命令从 ARDY 仓库根目录执行。当前环境没有 pytest，因此使用标准库 unittest；这不是对所有上游模型路径的完整替代。</p>
+    <p class="small">命令从 ARDY 仓库根目录执行。当前环境没有 pytest，因此使用标准库 unittest；这不是对所有上游模型路径的完整替代。外部模型 cache 默认只发出 warning；需要本机完整资源证据时显式追加 <code>--require-large-files --verify-large-files</code>。</p>
     <h3>Done 的最低定义</h3>
     <ul>
       <li>行为变化先有能够失败的 RED 测试，再有最小实现；</li>
@@ -337,14 +344,15 @@ Operator / Game-tool experiment
           <li><code>ardy/</code> 模型、表示、skeleton、约束和导出源代码；</li>
           <li><code>scripts/</code> 生成、viewer、interactive demo 与 text encoder service；</li>
           <li><code>tests/</code> 行为/结构契约；</li>
-          <li><code>docs/</code> canonical architecture 与经过标注的操作记录；</li>
+          <li><code>docs/</code> canonical architecture、操作记录和大文件 SHA-256 ledger；</li>
           <li>必要的构建描述、许可证和上游项目文件。</li>
         </ul>
       </div>
       <div class="warning">
         <h3>明确留在忽略区</h3>
         <ul>
-          <li><code>.venv/</code>、<code>.cache/</code>、Hugging Face cache 与 checkpoint 权重；</li>
+          <li><code>.venv/</code>、<code>.cache/</code>、Hugging Face cache 与 checkpoint 权重；只记录它们的 SHA-256，不提交文件本身；</li>
+          <li>Git LFS pointer、<code>.gitattributes</code> 中的 <code>filter=lfs</code>、<code>diff=lfs</code> 或 <code>merge=lfs</code>；</li>
           <li><code>local-motion/outputs/</code> 下的 NPZ、CSV、MP4、session 和 history manifest；</li>
           <li>TensorRT engine、编译生成物、运行日志和浏览器临时状态；</li>
           <li>父目录 local-motion 中的临时 render 脚本，除非未来明确迁移职责；</li>
@@ -366,6 +374,7 @@ Operator / Game-tool experiment
           <tr><td>模型 alias、checkpoint 或 HF/local 解析</td><td><code>model/registry.py</code> → <code>model/load_model.py</code></td><td>加入解析/加载边界测试；不下载权重作为单元测试副作用。</td><td>无法区分 registry bug 与环境/权限问题时停在事实冲突。</td></tr>
           <tr><td>CPU/GPU 文本编码器或 API fallback</td><td><code>load_text_encoder</code>、LLM2Vec wrapper、text encoder API</td><td>验证 device、dtype、mode 选择，并保留实际 status。</td><td>没有真实环境证据时不得声称时延、显存或远端可用。</td></tr>
           <tr><td>生成参数、阶段反馈或历史</td><td><a data-relation="executes-via" href="../scripts/generation_service.py"><code>generation_service.py</code></a> + <a data-relation="executes-via" href="../scripts/visualize.py"><code>visualize.py</code></a></td><td>先加 fake model 的 service/UI contract，再做最小实现。</td><td>只增加 UI 状态而没有实际行为变化时停止扩张。</td></tr>
+          <tr><td>Harness、SHA-256 或大文件边界</td><td><a data-relation="executes-via" href="../scripts/harness.py"><code>scripts/harness.py</code></a> + <a data-relation="evidenced-by" href="../docs/large-files.json"><code>docs/large-files.json</code></a></td><td>先增加 manifest/拒绝条件的 RED 测试，再修改检查器；hash 更新必须是显式证据动作。</td><td>不引入 LFS、自动下载、自动改 manifest 或中央 artifact registry。</td></tr>
           <tr><td>motion feature layout、FK 或 skeleton</td><td><code>motion_rep/</code>、<code>skeleton/</code>、assets</td><td>用小型张量 fixture 验证 shape、root、joint hierarchy 和 inverse/FK。</td><td>joint 数量相同不能证明语义兼容；没有 mapping fixture 时不做 retarget 声称。</td></tr>
           <tr><td>约束、foot contact 或修正</td><td><code>constraints.py</code>、<code>postprocess.py</code>、<code>MotionCorrection/</code></td><td>增加可判别的 constraint/contact oracle；区分 Python 与 C++ extension。</td><td>extension 未编译或 oracle 不区分时，不扩大治理/框架。</td></tr>
           <tr><td>架构语义、事实源或模块关系</td><td>本文 HTML + <code>tests/test_architecture_document.py</code></td><td>先改结构契约，再改 HTML；source links 必须指向当前物理文件。</td><td>如果只是重复已有说明而没有 owner/fact delta，拒绝新增层级。</td></tr>
@@ -386,7 +395,8 @@ Operator / Game-tool experiment
       <li>LLM2Vec 使用的基础模型/adapter 可能需要 Hugging Face 授权；“已登录”只能证明认证状态，不等于当前权重已完整下载或推理成功。</li>
       <li>CPU text encoder 能降低 GPU 显存压力，但首轮加载和 prompt encoding 会慢；当前没有把时延、峰值内存或实时 FPS 写成已验证指标。</li>
       <li>当前 viewer 的 NPZ 是动作观察边界，不是 Godot/Blender 标准动画资产；skeleton retarget、骨骼命名映射和游戏侧 root-motion 契约仍未完成。</li>
-      <li>当前 TDD 主要保护加载路由、阶段反馈、历史回载和架构文档结构；还没有真实模型动作质量 oracle。</li>
+      <li>当前 TDD 主要保护加载路由、阶段反馈、历史回载、架构文档结构和 artifact ledger；还没有真实模型动作质量 oracle。</li>
+      <li><code>http://localhost:2334/</code> 当前 HTTP 200，但它仍是旧 viewer 启动实例；备用端口曾证明当前 head 暴露 Generate、参数面板和 Generation History。真实 Generate smoke 先后暴露了 viewer dtype 与 Windows HF symlink 权限问题，修复后仍需在受控内存条件下完成一次 history 产出。</li>
     </ul>
     <div class="success">
       <strong>下一步的最高信息增益动作：</strong>
@@ -396,7 +406,7 @@ Operator / Game-tool experiment
   </section>
 
   <footer>
-    M-2 local architecture record · source tree: <code>local-motion/ardy</code> · 本文不包含模型权重，不产生远端写入。
+    M-3 local architecture record · source tree: <code>local-motion/ardy</code> · 本文不包含模型权重，不产生远端写入。
     操作性实验记录见 <a data-relation="part-of" href="local-inference-tdd.md"><code>local-inference-tdd.md</code></a>；该文件不是第二架构根。
   </footer>
 </main>

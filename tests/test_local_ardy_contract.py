@@ -17,6 +17,9 @@ from unittest import TestCase, mock
 import numpy as np
 import torch
 
+from ardy.skeleton import CoreSkeleton27
+from ardy.viz.core_skin import CoreSkin
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_ROOT = REPO_ROOT / "scripts"
@@ -75,6 +78,25 @@ class CpuTextEncoderContractTests(TestCase):
         self.assertIs(result, encoder)
         self.assertEqual(encoder.to_calls[-1]["device"], "cpu")
         self.assertEqual(encoder.to_calls[-1]["dtype"], torch.bfloat16)
+
+
+class HuggingFaceCacheContractTests(TestCase):
+    def test_windows_cache_disables_symlink_snapshot_mode(self) -> None:
+        original_env = os.environ.get("HF_HUB_DISABLE_SYMLINKS")
+        original_flag = load_model_module.hf_constants.HF_HUB_DISABLE_SYMLINKS
+        try:
+            os.environ.pop("HF_HUB_DISABLE_SYMLINKS", None)
+            with mock.patch.object(load_model_module.os, "name", "nt"):
+                load_model_module._configure_hf_cache()
+
+            self.assertEqual(os.environ["HF_HUB_DISABLE_SYMLINKS"], "1")
+            self.assertTrue(load_model_module.hf_constants.HF_HUB_DISABLE_SYMLINKS)
+        finally:
+            load_model_module.hf_constants.HF_HUB_DISABLE_SYMLINKS = original_flag
+            if original_env is None:
+                os.environ.pop("HF_HUB_DISABLE_SYMLINKS", None)
+            else:
+                os.environ["HF_HUB_DISABLE_SYMLINKS"] = original_env
 
 
 class GenerationServiceContractTests(TestCase):
@@ -139,6 +161,24 @@ class HistoryContractTests(TestCase):
             self.assertTrue((root / entry["path"]).exists())
             self.assertTrue((root / entry["path"]).with_name("session.json").exists())
             self.assertTrue(manifest.exists())
+
+
+class ViewerDtypeContractTests(TestCase):
+    def test_skinning_accepts_bfloat16_model_pose_with_float32_rig(self) -> None:
+        skeleton = CoreSkeleton27()
+        skin = CoreSkin(skeleton)
+        rotations = torch.eye(3, dtype=torch.bfloat16).expand(1, 27, 3, 3).clone()
+        positions = torch.zeros((1, 27, 3), dtype=torch.bfloat16)
+
+        previous_default_dtype = torch.get_default_dtype()
+        torch.set_default_dtype(torch.bfloat16)
+        try:
+            vertices = skin.skin(rotations, positions, rot_is_global=True)
+        finally:
+            torch.set_default_dtype(previous_default_dtype)
+
+        self.assertEqual(vertices.dtype, torch.float32)
+        self.assertEqual(vertices.shape[0], 1)
 
 
 if __name__ == "__main__":

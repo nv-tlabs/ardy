@@ -1,0 +1,88 @@
+{
+  "schema": "ardy.large-file-manifest.v1",
+  "hash_algorithm": "sha256",
+  "lfs": "forbidden",
+  "threshold_bytes": 104857600,
+  "path_base": "local-motion",
+  "observed_at": "2026-08-01",
+  "notes": [
+    "This is an immutable local evidence ledger, not a model distribution mechanism.",
+    "Paths are relative to the local-motion parent directory, not to the ARDY Git repository.",
+    "No model weights are tracked by Git and no Git LFS pointer is used.",
+    "Incomplete HF blobs are intentionally excluded because their SHA does not identify a usable artifact."
+  ],
+  "entries": [
+    {
+      "path": "hf-cache/hub/models--nvidia--ARDY-Core-RP-20FPS-Horizon40/snapshots/abe6c43beb28c867c950acb824b9c4ef3d63fb76/denoiser.safetensors",
+      "scope": "external-runtime",
+      "required": true,
+      "source": "nvidia/ARDY-Core-RP-20FPS-Horizon40",
+      "snapshot": "abe6c43beb28c867c950acb824b9c4ef3d63fb76",
+      "bytes": 623324336,
+      "sha256": "1019d0bf269cf8d1b3e3e9b4a384a58c112672959b071279ddb65814d77660cd"
+    },
+    {
+      "path": "hf-cache/hub/models--nvidia--ARDY-Core-RP-20FPS-Horizon40/snapshots/abe6c43beb28c867c950acb824b9c4ef3d63fb76/tokenizer.safetensors",
+      "scope": "external-runtime",
+      "required": true,
+      "source": "nvidia/ARDY-Core-RP-20FPS-Horizon40",
+      "snapshot": "abe6c43beb28c867c950acb824b9c4ef3d63fb76",
+      "bytes": 141746112,
+      "sha256": "58a887e299a3a6779b5b4ff361b452c4349d45b513b5957f2a961d393623abcd"
+    },
+    {
+      "path": "hf-cache/hub/models--McGill-NLP--LLM2Vec-Meta-Llama-3-8B-Instruct-mntp/snapshots/31474e395ada192e8ed1586db6be79fb3b70c9c0/adapter_model.safetensors",
+      "scope": "external-runtime",
+      "required": true,
+      "source": "McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp",
+      "snapshot": "31474e395ada192e8ed1586db6be79fb3b70c9c0",
+      "bytes": 167829552,
+      "sha256": "de9c8736618a13173c6a1623cdef1b75e86c69317f1073ae82cd516ac36a632d"
+    },
+    {
+      "path": "hf-cache/hub/models--McGill-NLP--LLM2Vec-Meta-Llama-3-8B-Instruct-mntp-supervised/snapshots/baa8ebf04a1c2500e61288e7dad65e8ae42601a7/adapter_model.safetensors",
+      "scope": "external-runtime",
+      "required": true,
+      "source": "McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp-supervised",
+      "snapshot": "baa8ebf04a1c2500e61288e7dad65e8ae42601a7",
+      "bytes": 167829552,
+      "sha256": "53f8f94ebdf396667ba99dd96e78203edae27bbcdbd1cf5f12b611e1d916b225"
+    },
+    {
+      "path": "hf-cache/hub/models--meta-llama--Meta-Llama-3-8B-Instruct/snapshots/8afb486c1db24fe5011ec46dfbe5b5dccdb575c2/model-00001-of-00004.safetensors",
+      "scope": "external-runtime",
+      "required": true,
+      "source": "meta-llama/Meta-Llama-3-8B-Instruct",
+      "snapshot": "8afb486c1db24fe5011ec46dfbe5b5dccdb575c2",
+      "bytes": 4976698672,
+      "sha256": "d8cf9c4d0dd972e1a2131bfe656235ee98221679711a3beef6d46dadf0f20b5c"
+    },
+    {
+      "path": "hf-cache/hub/models--meta-llama--Meta-Llama-3-8B-Instruct/snapshots/8afb486c1db24fe5011ec46dfbe5b5dccdb575c2/model-00002-of-00004.safetensors",
+      "scope": "external-runtime",
+      "required": true,
+      "source": "meta-llama/Meta-Llama-3-8B-Instruct",
+      "snapshot": "8afb486c1db24fe5011ec46dfbe5b5dccdb575c2",
+      "bytes": 4999802720,
+      "sha256": "8d4782b4a69ef03845159ce1a15e272aadaaf134dc138d68f616098e8531729c"
+    },
+    {
+      "path": "hf-cache/hub/models--meta-llama--Meta-Llama-3-8B-Instruct/snapshots/8afb486c1db24fe5011ec46dfbe5b5dccdb575c2/model-00003-of-00004.safetensors",
+      "scope": "external-runtime",
+      "required": true,
+      "source": "meta-llama/Meta-Llama-3-8B-Instruct",
+      "snapshot": "8afb486c1db24fe5011ec46dfbe5b5dccdb575c2",
+      "bytes": 4915916176,
+      "sha256": "3acdd690e65c24f42a24581b8467af98bd3ca357444580f8012aacd2bd607921"
+    },
+    {
+      "path": "hf-cache/hub/models--meta-llama--Meta-Llama-3-8B-Instruct/snapshots/8afb486c1db24fe5011ec46dfbe5b5dccdb575c2/model-00004-of-00004.safetensors",
+      "scope": "external-runtime",
+      "required": true,
+      "source": "meta-llama/Meta-Llama-3-8B-Instruct",
+      "snapshot": "8afb486c1db24fe5011ec46dfbe5b5dccdb575c2",
+      "bytes": 1168138808,
+      "sha256": "67e9ad31c8c32abf3a55ee7fc7217b3ecb35fd3c74d98a5bd233e0e4d6964f46"
+    }
+  ]
+}

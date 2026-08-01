@@ -3,9 +3,11 @@
 """Load Ardy diffusion models from local checkpoints or Hugging Face."""
 
 from pathlib import Path
+import os
 from typing import Optional
 
 import torch
+import huggingface_hub.constants as hf_constants
 from huggingface_hub import snapshot_download
 from omegaconf import OmegaConf
 
@@ -32,11 +34,28 @@ TEXT_ENCODER_PRESETS = {
 }
 
 
+def _configure_hf_cache() -> None:
+    """Use copy-based snapshots on Windows when symlink privilege is absent."""
+    if os.name != "nt" or hf_constants.HF_HUB_DISABLE_SYMLINKS:
+        return
+
+    # The Hub's cache snapshot is otherwise assembled with symlinks. A normal
+    # Windows account often lacks SeCreateSymbolicLinkPrivilege, while the
+    # copy-based path works with the same already-downloaded blobs.
+    os.environ["HF_HUB_DISABLE_SYMLINKS"] = "1"
+    hf_constants.HF_HUB_DISABLE_SYMLINKS = True
+    print(
+        "Windows cache detected without symlink mode; using copy-based Hugging Face snapshots.",
+        flush=True,
+    )
+
+
 def _download_from_hf(full_name: str) -> Path:
     """Download a released model from Hugging Face; returns the local snapshot dir.
 
     With LOCAL_CACHE=true, tries the local HF cache first and falls back online.
     """
+    _configure_hf_cache()
     repo_id = hf_repo_id(full_name)
     local_cache = get_env_var("LOCAL_CACHE", "False").lower() == "true"
     if local_cache:

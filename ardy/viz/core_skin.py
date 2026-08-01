@@ -70,11 +70,19 @@ class CoreSkin:
         joint_pos: [T, J, 3] global joint positions
         rot_is_global: bool, if True, joint_rotmat is global rotation matrices, otherwise it is local rotation matrices and FK is performed internally
         """
+        # Model inference may intentionally set the process default dtype to
+        # bfloat16.  Skinning is a presentation path whose rig assets are
+        # stored in float32, so never let the global default dtype decide the
+        # arithmetic used to combine a pose with the rig.
+        compute_dtype = self.bind_rig_transform_inv.dtype
+        joint_rotmat = joint_rotmat.to(dtype=compute_dtype)
+        joint_pos = joint_pos.to(dtype=compute_dtype)
+
         nF, nJ = joint_pos.shape[:2]
         device = joint_rotmat.device
 
         # prepare full transformation matrices
-        fk_transform = torch.eye(4, device=device)[None, None].repeat(nF, nJ, 1, 1)
+        fk_transform = torch.eye(4, device=device, dtype=compute_dtype)[None, None].repeat(nF, nJ, 1, 1)
         fk_transform[..., :3, 3] = joint_pos
         if rot_is_global:
             fk_transform[..., :3, :3] = joint_rotmat
