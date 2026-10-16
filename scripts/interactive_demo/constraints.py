@@ -576,6 +576,146 @@ class ConstraintsMixin:
                 color="blue",
             )
 
+    def _constraint_type_from_track(self, session: ClientSession, track_id: str) -> str:
+        """Map a timeline track id to the session constraint type name."""
+        constraint_type = session.timeline_data["tracks"][track_id]["name"]
+        if constraint_type in [
+            "Left Hand",
+            "Right Hand",
+            "Left Foot",
+            "Right Foot",
+        ]:
+            return "End-Effectors"
+        return constraint_type
+
+    def _remove_constraints_in_frame_range(
+        self,
+        client_id: int,
+        delete_start: int,
+        delete_end: int,
+    ) -> None:
+        """Remove constraints in ``[delete_start, delete_end)`` and shift later ones left."""
+        if not self.client_active(client_id):
+            return
+        session = self.client_sessions[client_id]
+        if session.timeline_data is None:
+            return
+
+        delete_count = delete_end - delete_start
+        with session.timeline_data["keyframe_update_lock"]:
+            for keyframe_id, keyframe_data in list(session.timeline_data.get("keyframes", {}).items()):
+                frame = int(keyframe_data["frame"])
+                track_id = keyframe_data["track_id"]
+                constraint_type = self._constraint_type_from_track(session, track_id)
+                if delete_start <= frame < delete_end:
+                    self.remove_constraint_callback(
+                        client_id,
+                        keyframe_id,
+                        constraint_type,
+                        (frame, frame),
+                        verbose=False,
+                    )
+                    session.timeline_data["keyframes"].pop(keyframe_id, None)
+                elif frame >= delete_end:
+                    new_frame = frame - delete_count
+                    self.remove_constraint_callback(
+                        client_id,
+                        keyframe_id,
+                        constraint_type,
+                        (frame, frame),
+                        verbose=False,
+                    )
+                    session.timeline_data["keyframes"].pop(keyframe_id, None)
+                    self.add_constraint_callback(
+                        client_id,
+                        keyframe_id,
+                        constraint_type,
+                        (new_frame, new_frame),
+                    )
+                    session.timeline_data["keyframes"][keyframe_id] = {
+                        "frame": new_frame,
+                        "track_id": track_id,
+                    }
+
+            for interval_id, interval_data in list(session.timeline_data.get("intervals", {}).items()):
+                start_frame = int(interval_data["start_frame_idx"])
+                end_frame = int(interval_data["end_frame_idx"])
+                track_id = interval_data["track_id"]
+                constraint_type = self._constraint_type_from_track(session, track_id)
+                if end_frame < delete_start:
+                    continue
+                if start_frame >= delete_end:
+                    new_start = start_frame - delete_count
+                    new_end = end_frame - delete_count
+                    self.remove_constraint_callback(
+                        client_id,
+                        interval_id,
+                        constraint_type,
+                        (start_frame, end_frame),
+                        verbose=False,
+                    )
+                    session.timeline_data["intervals"].pop(interval_id, None)
+                    self.add_constraint_callback(
+                        client_id,
+                        interval_id,
+                        constraint_type,
+                        (new_start, new_end),
+                    )
+                    session.timeline_data["intervals"][interval_id] = {
+                        "track_id": track_id,
+                        "start_frame_idx": new_start,
+                        "end_frame_idx": new_end,
+                    }
+                    continue
+                self.remove_constraint_callback(
+                    client_id,
+                    interval_id,
+                    constraint_type,
+                    (start_frame, end_frame),
+                    verbose=False,
+                )
+                session.timeline_data["intervals"].pop(interval_id, None)
+
+    def _remove_constraints_from_frame(self, client_id: int, first_frame: int) -> None:
+        """Drop timeline constraints at or after ``first_frame``."""
+        if not self.client_active(client_id):
+            return
+        session = self.client_sessions[client_id]
+        if session.timeline_data is None:
+            return
+
+        with session.timeline_data["keyframe_update_lock"]:
+            for keyframe_id, keyframe_data in list(session.timeline_data.get("keyframes", {}).items()):
+                frame = int(keyframe_data["frame"])
+                if frame < first_frame:
+                    continue
+                track_id = keyframe_data["track_id"]
+                constraint_type = self._constraint_type_from_track(session, track_id)
+                self.remove_constraint_callback(
+                    client_id,
+                    keyframe_id,
+                    constraint_type,
+                    (frame, frame),
+                    verbose=False,
+                )
+                session.timeline_data["keyframes"].pop(keyframe_id, None)
+
+            for interval_id, interval_data in list(session.timeline_data.get("intervals", {}).items()):
+                start_frame = int(interval_data["start_frame_idx"])
+                end_frame = int(interval_data["end_frame_idx"])
+                if end_frame < first_frame:
+                    continue
+                track_id = interval_data["track_id"]
+                constraint_type = self._constraint_type_from_track(session, track_id)
+                self.remove_constraint_callback(
+                    client_id,
+                    interval_id,
+                    constraint_type,
+                    (start_frame, end_frame),
+                    verbose=False,
+                )
+                session.timeline_data["intervals"].pop(interval_id, None)
+
     def clear_constraints(self, client_id: int):
         """Clear all constraints for a client."""
         if not self.client_active(client_id):
@@ -596,6 +736,8 @@ class ConstraintsMixin:
             session.ref_character = None
         session.ref_joints_pos = None
         session.ref_joints_rot = None
+        session.target_animation_end_frame = None
+        session.animation_limit_base_frame = 0
 
         client.add_notification(
             title="Constraints cleared",
@@ -612,6 +754,8 @@ class ConstraintsMixin:
         client = session.client
 
         if session.timeline_data is not None and hasattr(client, "timeline"):
+            self._remove_loop_prompt_region(session, client)
+
             prompt_uuid_list = session.timeline_data.get("prompt_uuid_list", [])
             for prompt_uuid in prompt_uuid_list:
                 try:
@@ -622,3 +766,5 @@ class ConstraintsMixin:
 
             # Clear the prompt list
             prompt_uuid_list.clear()
+            session.timeline_data["prompt_spans"] = {}
+            session.timeline_data["user_prompt_layout"] = False

@@ -120,7 +120,7 @@ class ClientMixin:
             # Initialize text embedding and generate initial motion
             if session.model is not None:
                 report_progress("Generating initial motion...")
-                seed_everything(gui_elements.gui_seed.value)
+                self._apply_generation_seed(session)
                 text_feat, _ = session.model.text_encoder([gui_elements.gui_prompt_text.value])
                 session.text_embedding = text_feat.to(self.device)
                 # Generate initial motion
@@ -431,6 +431,20 @@ class ClientMixin:
                     (interval_data["start_frame_idx"], interval_data["end_frame_idx"]),
                 )
                 del session.timeline_data["intervals"][interval_id]
+
+        @client.timeline.on_prompt_resize
+        def handle_prompt_resize(prompt_id: str, _new_start: int, _new_end: int):
+            """Queue resize handling on the playback thread (Viser callbacks are off-thread)."""
+            if not self.client_active(client_id):
+                return
+            self.client_sessions[client_id].pending_prompt_resize = prompt_id
+
+        @client.timeline.on_prompt_delete
+        def handle_prompt_delete(prompt_id: str):
+            """Queue delete handling on the playback thread (Viser callbacks are off-thread)."""
+            if not self.client_active(client_id):
+                return
+            self.client_sessions[client_id].pending_prompt_delete = prompt_id
 
     def on_client_disconnect(self, client: viser.ClientHandle) -> None:
         """Clean up when client disconnects."""

@@ -21,6 +21,20 @@ class GuiIOMixin:
                 g.gui_export_session_button = client.gui.add_button("Export Session")
                 g.gui_load_session_button = client.gui.add_button("Load Session")
 
+            with client.gui.add_folder("Motion Export", expand_by_default=True):
+                g.gui_bvh_file_path = client.gui.add_text(
+                    "BVH File Path",
+                    initial_value=f".cache/export/motion_{default_timestamp}.bvh",
+                )
+                g.gui_download_bvh_button = client.gui.add_button(
+                    "Download Motion (BVH)",
+                    hint="Save motion to your computer (works when using the UI remotely)",
+                )
+                g.gui_export_bvh_button = client.gui.add_button(
+                    "Export Motion to Server Path",
+                    hint="Write BVH to the server filesystem path below",
+                )
+
             # Root Constraints Group
             with client.gui.add_folder("Root Constraints", expand_by_default=True):
                 g.gui_root_file_path = client.gui.add_text(
@@ -87,6 +101,46 @@ class GuiIOMixin:
                     hint="Height of the captured image in pixels",
                 )
                 g.gui_capture_viewport_button = client.gui.add_button("Capture Viewport Image")
+
+            @g.gui_download_bvh_button.on_click
+            def _(event: viser.GuiEvent) -> None:
+                if not event.client:
+                    return
+                success = self.download_motion_bvh(client_id, event.client)
+                if success:
+                    event.client.add_notification(
+                        title="BVH Downloaded",
+                        body="Motion saved to your downloads folder.",
+                        auto_close_seconds=3.0,
+                        color="green",
+                    )
+                else:
+                    event.client.add_notification(
+                        title="BVH Download Failed",
+                        body="Generate motion first, then try again.",
+                        auto_close_seconds=5.0,
+                        color="red",
+                    )
+
+            @g.gui_export_bvh_button.on_click
+            def _(event: viser.GuiEvent) -> None:
+                filepath = g.gui_bvh_file_path.value
+                success = self.export_motion_bvh(client_id, filepath)
+                if event.client:
+                    if success:
+                        event.client.add_notification(
+                            title="Motion Exported",
+                            body=f"Saved on server to {filepath}",
+                            auto_close_seconds=3.0,
+                            color="green",
+                        )
+                    else:
+                        event.client.add_notification(
+                            title="BVH Export Failed",
+                            body="Failed to export motion. Check console for details.",
+                            auto_close_seconds=5.0,
+                            color="red",
+                        )
 
             @g.gui_export_session_button.on_click
             def _(event: viser.GuiEvent) -> None:
@@ -272,7 +326,7 @@ class GuiIOMixin:
             if event.event_type == "keyup":
                 if event.key == " ":
                     space_pressed[0] = False
-                elif event.key in ARROW_KEYS:
+                elif event.key in ("ArrowUp", "ArrowDown"):
                     arrow_keys_pressed.discard(event.key)
                     try:
                         # wait for 100ms before updating the timeline
@@ -287,14 +341,34 @@ class GuiIOMixin:
             if event.key == " ":
                 if not space_pressed[0]:
                     space_pressed[0] = True
-                    session.playing = not session.playing
-                    g.gui_play_pause_button.label = "Pause" if session.playing else "Play"
-                    g.gui_next_frame_button.disabled = session.playing
-                    g.gui_prev_frame_button.disabled = session.playing
+                    self._set_playing(session, not session.playing)
                 return
 
-            # Handle arrow keys for timeline visualization (not for navigation)
-            elif event.key in ARROW_KEYS:
+            elif event.key in ("ArrowLeft", "ArrowRight"):
+                fast_nav = event.ctrl_key or event.meta_key
+                step = FRAME_NAV_FAST_STEP if fast_nav else 1
+                delta = -step if event.key == "ArrowLeft" else step
+                self.step_frame(client_id, delta)
+                return
+
+            elif event.key == "Home":
+                self.go_first_frame(client_id)
+                return
+
+            elif event.key == "End":
+                self.go_last_frame(client_id)
+                return
+
+            elif event.key == "j":
+                self.rotate_target_velocity(client_id, -30.0)
+                return
+
+            elif event.key == "k":
+                self.rotate_target_velocity(client_id, 30.0)
+                return
+
+            # Up/down arrows: target velocity control and timeline overlay
+            elif event.key in ("ArrowUp", "ArrowDown"):
                 arrow_keys_pressed.add(event.key)
                 try:
                     session.client.timeline.set_highlighted_arrow_keys(sorted(arrow_keys_pressed))
@@ -302,23 +376,6 @@ class GuiIOMixin:
                     pass
                 self.on_arrow_key_press(client_id, arrow_keys_pressed)
                 return
-
-            # j/k keys: frame navigation (with fast OS repeat via debounce)
-            elif event.key == "j":
-                if session.frame_idx > 0:
-                    new_frame = session.frame_idx - 1
-                    self.set_frame(client_id, new_frame)
-                    g.gui_next_frame_button.disabled = False
-                    if new_frame == 0:
-                        g.gui_prev_frame_button.disabled = True
-
-            elif event.key == "k":
-                if session.frame_idx < session.max_frame_idx:
-                    new_frame = session.frame_idx + 1
-                    self.set_frame(client_id, new_frame)
-                    g.gui_prev_frame_button.disabled = False
-                    if new_frame == session.max_frame_idx:
-                        g.gui_next_frame_button.disabled = True
 
             elif event.key == "r":
                 # Reset/update camera to follow current frame (without smoothing)
@@ -428,7 +485,12 @@ class GuiIOMixin:
                     return
 
                 try:
-                    seq_data = self.load_motion_from_file(file_path, session, crop_10s=g.gui_crop_motion_checkbox.value)
+                    seq_data = self.load_motion_from_file(
+                        file_path,
+                        session,
+                        crop_10s=g.gui_crop_motion_checkbox.value,
+                        num_frames=int(g.gui_constraint_num_frames.value),
+                    )
                 except Exception as e:
                     client.add_notification(
                         title="Error loading motion",

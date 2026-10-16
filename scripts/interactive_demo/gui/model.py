@@ -3,6 +3,7 @@
 
 """Interactive-demo GUI: Model tab (split from create_gui)."""
 
+from ..accel import acceleration_options, initial_acceleration_mode
 from ..common import *  # noqa: F401,F403
 
 
@@ -70,15 +71,12 @@ class GuiModelMixin:
             def _(event: viser.GuiEvent) -> None:
                 _sync_chosen_model()
 
+            _accel_options = acceleration_options()
+            _accel_initial = initial_acceleration_mode(self.compile_model)
             g.gui_compile_mode = client.gui.add_dropdown(
                 "Acceleration",
-                options=[
-                    "None",
-                    "ONNX-TRT (fp16)",
-                    "ONNX-TRT (fp32)",
-                    "torch.compile",
-                ],
-                initial_value="ONNX-TRT (fp16)" if self.compile_model else "None",
+                options=_accel_options,
+                initial_value=_accel_initial,
             )
             _text_encoder_options = [
                 "cuda / bfloat16",
@@ -202,19 +200,7 @@ class GuiModelMixin:
                         initial_value=2.0,
                         hint="Guidance weight for kinematic constraints.",
                     )
-                g.gui_seed = client.gui.add_number("Seed", initial_value=2)
                 g.gui_num_samples = client.gui.add_number("Num Samples", initial_value=1, disabled=True)
-
-                @g.gui_seed.on_update
-                def _(event: viser.GuiEvent) -> None:
-                    seed_everything(g.gui_seed.value)
-                    if event.client:
-                        event.client.add_notification(
-                            title="Seed updated",
-                            body="Random seed has been updated.",
-                            auto_close_seconds=1.0,
-                            color="blue",
-                        )
 
             @g.gui_load_model_button.on_click
             def _(event: viser.GuiEvent) -> None:
