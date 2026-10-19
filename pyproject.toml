@@ -61,6 +61,10 @@ trt = [
   "tensorrt-cu12==10.13.0.35",
   "onnx>=1.16",
 ]
+quantization = [
+  "bitsandbytes>=0.45",
+  "accelerate>=1.0",
+]
 all = [
   "ardy[demo,trt]",
 ]

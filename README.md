@@ -109,6 +109,21 @@ If you plan to be frequently re-launching the demo, it can be helpful to launch 
 python scripts/run_text_encoder_server.py
 ```
 
+Experimental INT8 loading is available for the local LLM2Vec encoder on CUDA:
+
+```bash
+pip install -e '.[demo,quantization]'
+TEXT_ENCODER_QUANTIZATION=int8 python scripts/run_text_encoder_server.py
+```
+
+The equivalent Python API is
+`load_text_encoder(mode="local", quantization="int8", device="cuda")`.
+Native precision remains the default. INT8 is not supported by the remote API,
+on CPU/MPS, or together with `fp32`. This option reduces serialized/loaded
+encoder weight precision but is experimental and does not claim production
+output equivalence; see the measurements and limitations in
+[issue #9](https://github.com/nv-tlabs/ardy/issues/9).
+
 ### Quick Start
 - **Open the UI**: In your browser, go to `http://localhost:2333`. You can use Left-drag to rotate, Right-drag to pan, and Scroll to zoom to control the camera with mouse.
 - **Load a model**: Choose a checkpoint from the **Model Directory** dropdown in the **Model** tab and click **Load Model**. The first load may take a few minutes if TensorRT compilation is enabled. A default checkpoint is loaded if no checkpoint is manually selected.
