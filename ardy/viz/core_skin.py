@@ -18,7 +18,10 @@ class CoreSkin:
 
         assert skeleton.neutral_joints is not None, "CoreSkeleton27 must have neutral joints instantiated"
 
-        device = skeleton.neutral_joints.device
+        # Skinning is a per-frame viz operation; keep the bind data on CPU so the
+        # playback thread never touches the accelerator (MPS is not thread-safe).
+        # lbs() still follows the pose's device when given accelerator tensors.
+        device = "cpu"
 
         # bind_rig_transform: [R, 4, 4]
         # bind_vertices: [V, 3]
@@ -42,9 +45,12 @@ class CoreSkin:
                 raise ValueError(f"MISMATCH in skinnging rig: expected='{sname}' vs rig='{rname}'")
 
     def lbs(self, posed_transform):
-        bind_rig_transform_inv = self.bind_rig_transform_inv
-        bind_vertices = self.bind_vertices
-        lbs_weights = self.lbs_weights
+        # Follow the pose's device (no-op when already matching): the demo keeps
+        # viz poses on CPU while the skeleton/buffers may live on the accelerator.
+        bind_rig_transform_inv = self.bind_rig_transform_inv.to(posed_transform.device)
+        bind_vertices = self.bind_vertices.to(posed_transform.device)
+        lbs_weights = self.lbs_weights.to(posed_transform.device)
+        lbs_indices = self.lbs_indices.to(posed_transform.device)
         # posed_transform: [B, F, J, 4, 4] or [B, J, 4, 4] or [J, 4, 4]
         # unsqueeze to match posed_transform dim
         for _ in range(posed_transform.dim() - 3):
@@ -57,7 +63,7 @@ class CoreSkin:
 
         affine_mat = (posed_transform @ bind_rig_transform_inv)[..., :3, :]  # [..., J, 3, 4]
         vs = (
-            affine_mat[..., self.lbs_indices, :, :]
+            affine_mat[..., lbs_indices, :, :]
             @ torch.concat([bind_vertices, torch.ones_like(bind_vertices[..., 0:1])], dim=-1)[..., None, :, None]
         )  # [..., V, W, 3, 1]
         ws = lbs_weights[..., None, None]

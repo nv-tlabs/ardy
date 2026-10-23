@@ -236,29 +236,23 @@ class SessionIOMixin:
                             pass
                         return False
 
-                session.joints_pos = torch.from_numpy(motion_data["joints_pos"]).to(
-                    dtype=torch.float32, device=self.device
-                )
+                # Keep these on CPU: the playback thread reads them every frame
+                # and MPS is not thread-safe (see generation.py).
+                session.joints_pos = torch.from_numpy(motion_data["joints_pos"]).to(dtype=torch.float32)
                 if motion_data["joints_rot"] is not None:
-                    session.joints_rot = torch.from_numpy(motion_data["joints_rot"]).to(
-                        dtype=torch.float32, device=self.device
-                    )
+                    session.joints_rot = torch.from_numpy(motion_data["joints_rot"]).to(dtype=torch.float32)
                 if motion_data["root_velocities"] is not None:
                     session.root_velocities = torch.from_numpy(motion_data["root_velocities"]).to(
-                        dtype=torch.float32, device=self.device
+                        dtype=torch.float32
                     )
                 if motion_data.get("motion_tensor") is not None:
-                    session.motion_tensor = torch.from_numpy(motion_data["motion_tensor"]).to(
-                        dtype=torch.float32, device=self.device
-                    )
+                    session.motion_tensor = torch.from_numpy(motion_data["motion_tensor"]).to(dtype=torch.float32)
 
                 # Restore foot_contacts; reset to None when the session has none
                 # so a stale, shorter buffer from a previous generation does not
                 # cap playback (set_frame indexes foot_contacts[:, frame_idx]).
                 fc = motion_data.get("foot_contacts")
-                session.foot_contacts = (
-                    torch.from_numpy(fc).to(dtype=torch.float32, device=self.device) if fc is not None else None
-                )
+                session.foot_contacts = torch.from_numpy(fc).to(dtype=torch.float32) if fc is not None else None
 
                 session.max_frame_idx = import_data["max_frame_idx"]
                 print(f"[Load] Loaded motion with {session.max_frame_idx + 1} frames")

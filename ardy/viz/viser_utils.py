@@ -455,7 +455,9 @@ class SkeletonMesh:
         joint_mesh = trimesh.creation.icosphere(subdivisions=3, radius=0.02)
         bone_mesh = trimesh.creation.cylinder(radius=0.01, height=1.0)
 
-        init_joints_pos = skeleton.neutral_joints.clone()
+        # CPU: viz meshes must not hold accelerator tensors (MPS is not
+        # thread-safe; the demo's playback thread touches these every frame).
+        init_joints_pos = skeleton.neutral_joints.clone().cpu()
         self.num_joints = init_joints_pos.shape[0]
         num_bones = self.num_joints - 1
         non_root_bones = [
@@ -738,7 +740,7 @@ class Character:
                 )
                 self.skinned_verts_cache = None
 
-                bind_pos = self.skeleton.neutral_joints.clone()
+                bind_pos = self.skeleton.neutral_joints.clone().cpu()
                 min_height = bind_pos[:, 1].min().item()
                 bind_pos[:, 1] -= min_height  # move to be on ground
                 bind_rotmat = torch.eye(3, device=bind_pos.device).repeat(bind_pos.shape[0], 1, 1)
@@ -759,7 +761,7 @@ class Character:
                 )
                 self.skinned_verts_cache = None
 
-                bind_pos = self.skeleton.neutral_joints.clone()
+                bind_pos = self.skeleton.neutral_joints.clone().cpu()
                 min_height = bind_pos[:, 1].min().item()
                 bind_pos[:, 1] -= min_height  # move to be on ground
                 bind_rotmat = torch.eye(3, device=bind_pos.device).repeat(bind_pos.shape[0], 1, 1)
@@ -788,7 +790,7 @@ class Character:
                     g1_mesh_dir,
                     DARK_THEME["mesh"] if dark_mode else LIGHT_THEME["mesh"],
                 )
-                init_joints_pos = self.skeleton.neutral_joints.clone()
+                init_joints_pos = self.skeleton.neutral_joints.clone().cpu()
                 min_height = init_joints_pos[:, 1].min().item()
                 init_joints_pos[:, 1] -= min_height  # move to be on ground
                 init_joints_rot = torch.eye(3, device=init_joints_pos.device).repeat(init_joints_pos.shape[0], 1, 1)

@@ -56,6 +56,32 @@ or paste the token in `~/.cache/huggingface/token`. If you do not have `hf` inst
 pip install --upgrade huggingface_hub
 ```
 
+### macOS (Apple Silicon) Setup
+
+The demo also runs on Apple Silicon (tested on macOS 15, M-series, Python 3.11) using the MPS backend for the motion model and the CPU for the text encoder. There is no CUDA/TensorRT on macOS, so install the `demo` extra only:
+
+```bash
+python3.11 -m venv .venv       # or: uv venv --python 3.11 .venv
+source .venv/bin/activate
+pip install torch torchvision  # the default PyPI wheels include MPS support
+pip install -e ".[demo]"       # NOT ".[all]" — the [trt] extra is CUDA-only
+```
+
+The bundled motion-correction C++ extension builds on ARM64 out of the box (SSE intrinsics are translated to NEON via sse2neon, fetched by CMake). It requires CMake >= 3.15, a C++17 compiler, and Eigen (`brew install eigen`, otherwise CMake fetches it from GitLab).
+
+**Text encoder without gated Llama access:** if your Hugging Face account has not been granted access to `meta-llama/Meta-Llama-3-8B-Instruct`, the launch script below bootstraps the (public) LLM2Vec adapters into `text_encoders/` on first run and repoints their base model at the ungated, byte-identical mirror [NousResearch/Meta-Llama-3-8B-Instruct](https://huggingface.co/NousResearch/Meta-Llama-3-8B-Instruct) — no Hugging Face token needed. The ~15 GB base weights are downloaded on first use.
+
+Then launch the demo with:
+
+```bash
+./run_demo_mac.sh                  # motion model on MPS, text encoder on CPU
+ARDY_DEVICE=cpu ./run_demo_mac.sh  # force CPU for the motion model
+```
+
+This runs `scripts/run_demo.py --no-compile` (TensorRT is unavailable on macOS) and serves the same UI at `http://localhost:2333`. On an M-series machine with sufficient unified memory, the Core/Horizon-40 model generates a 2 s motion window in ~0.3 s (several times real-time), so playback stays smooth with auto-replan enabled.
+
+> **Note:** MPS is not thread-safe. The demo serializes accelerator access (model loads and generation steps run under a shared lock) and keeps all visualization/playback state on CPU. If you modify the demo, keep it that way — any PyTorch call on an MPS tensor outside those paths can crash the Metal driver.
+
 ### Checkpoints
 
 ARDY checkpoints are available trained on various skeletons with differing FPS and prediction horizon length.
@@ -103,6 +129,8 @@ We provide an interactive demo that enables real-time humanoid character control
 ```bash
 python scripts/run_demo.py
 ```
+
+On macOS (Apple Silicon), use `./run_demo_mac.sh` instead — see [macOS (Apple Silicon) Setup](#macos-apple-silicon-setup).
 
 If you plan to be frequently re-launching the demo, it can be helpful to launch the text encoder API service in the background. This way, the demo will not need to instantiate the text encoder every time it is launched. In a separate terminal, run:
 ```bash

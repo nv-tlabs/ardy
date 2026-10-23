@@ -52,8 +52,19 @@ class InteractiveTimelineDemo(
     PlaybackMixin,
 ):
     def __init__(self, compile_model: bool = True):
-        self.device = "cuda:0" if torch.cuda.is_available() else "cpu"
+        self.device = os.environ.get("ARDY_DEVICE") or (
+            "cuda:0"
+            if torch.cuda.is_available()
+            else "mps"
+            if torch.backends.mps.is_available()
+            else "cpu"
+        )
         print(f"Using device: {self.device}")
+
+        # Serializes model (re)loads against generation steps. MPS is not
+        # thread-safe: building/moving a model on the server thread while the
+        # replan thread runs inference crashes the Metal driver. Harmless on CUDA.
+        self._gpu_lock = threading.RLock()
 
         # Built once and reused across all model loads (core / g1 / soma).
         # Wrapped in a disk-backed cache so repeated/preset prompts skip

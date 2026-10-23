@@ -150,6 +150,9 @@ out
 tmr_out
 .ruff_cache
 outputs
+
+# macOS demo: downloaded LLM2Vec adapter repos (bootstrapped by run_demo_mac.sh)
+text_encoders/
 /debug
 /batch*.sh
 checkpoints

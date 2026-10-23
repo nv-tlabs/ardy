@@ -63,6 +63,13 @@ class ModelLoadingMixin:
         (download / TRT export / engine build) to the caller — the demo passes one that updates the
         on-screen loading notification.
         """
+        # Serialized against generation: MPS is not thread-safe, and building /
+        # moving a model while a replan thread runs inference crashes the Metal
+        # driver (see InteractiveTimelineDemo._gpu_lock).
+        with self._gpu_lock:
+            return self._load_model_unlocked(client_id, model_name, progress=progress)
+
+    def _load_model_unlocked(self, client_id: int, model_name: str, progress=None):
         if not self.client_active(client_id):
             return None
 
