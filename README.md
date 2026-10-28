@@ -104,6 +104,13 @@ We provide an interactive demo that enables real-time humanoid character control
 python scripts/run_demo.py
 ```
 
+Prompt embeddings are cached on disk. If the encoder weights, adapters, or
+preprocessing can change while reusing the same cache directory, set
+`TEXT_EMBEDDING_CACHE_NAMESPACE` to a stable fingerprint for that configuration
+(for example, encoder and adapter revisions plus a preprocessing version). The
+namespace becomes part of the cache key and prevents stale embeddings from a
+different configuration being reused.
+
 If you plan to be frequently re-launching the demo, it can be helpful to launch the text encoder API service in the background. This way, the demo will not need to instantiate the text encoder every time it is launched. In a separate terminal, run:
 ```bash
 python scripts/run_text_encoder_server.py

@@ -58,7 +58,10 @@ class InteractiveTimelineDemo(
         # Built once and reused across all model loads (core / g1 / soma).
         # Wrapped in a disk-backed cache so repeated/preset prompts skip
         # re-encoding, both within a session and across demo restarts.
-        self.text_encoder = CachedTextEncoder(self._build_text_encoder())
+        self.text_encoder = CachedTextEncoder(
+            self._build_text_encoder(),
+            cache_namespace=os.environ.get("TEXT_EMBEDDING_CACHE_NAMESPACE", ""),
+        )
 
         # Prewarm the cache for the default prompt and Prompt List presets
         # on a background thread; the server must not wait on this.
