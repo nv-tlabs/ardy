@@ -49,6 +49,11 @@ from transformers.models.llama.modeling_llama import (
 )
 from transformers.utils import logging
 
+try:  # transformers >= 5: masks are built by module-level functions in masking_utils
+    from transformers.masking_utils import create_bidirectional_mask
+except ImportError:  # older transformers still call LlamaModel._update_causal_mask (overridden below)
+    create_bidirectional_mask = None
+
 from .utils import is_transformers_attn_greater_or_equal_4_43_1
 
 logger = logging.get_logger(__name__)
@@ -116,6 +121,59 @@ class LlamaBiModel(LlamaModel):
 
         # Initialize weights and apply final processing
         self.post_init()
+
+    def forward(
+        self,
+        input_ids=None,
+        attention_mask=None,
+        position_ids=None,
+        past_key_values=None,
+        inputs_embeds=None,
+        use_cache=None,
+        **kwargs,
+    ):
+        """Run Llama with bidirectional attention.
+
+        transformers >= 5 builds the attention mask inside ``LlamaModel.forward`` with ``create_causal_mask`` and no
+        longer calls ``_update_causal_mask``, so the override below is dead code there. A single unpadded sequence
+        run eagerly still came out bidirectional, but only because mask creation is skipped in that case and SDPA
+        then falls back to ``ModifiedLlamaAttention.is_causal = False``. Whenever a mask is actually built (a padded
+        batch, ``torch.compile``/tracing) it was a causal one, and the embeddings changed (cosine ~0.8 against
+        the unpadded eager result).
+
+        Build the bidirectional (padding-only) mask here and pass it on as a prepared 4D mask, which
+        ``create_causal_mask`` returns as-is.
+        """
+        if create_bidirectional_mask is not None and (attention_mask is None or attention_mask.dim() == 2):
+            if inputs_embeds is None:
+                inputs_embeds = self.embed_tokens(input_ids)
+                input_ids = None
+            mask = create_bidirectional_mask(
+                config=self.config,
+                inputs_embeds=inputs_embeds,
+                attention_mask=attention_mask,
+                past_key_values=past_key_values,
+            )
+            if mask is None and past_key_values is None:
+                # Nothing to mask. Say so explicitly instead of passing None, which the causal path would
+                # turn into a causal mask again when tracing.
+                batch_size, seq_len = inputs_embeds.shape[:2]
+                shape = (batch_size, 1, seq_len, seq_len)
+                if self.config._attn_implementation == "eager":
+                    mask = torch.zeros(shape, dtype=inputs_embeds.dtype, device=inputs_embeds.device)
+                elif self.config._attn_implementation == "sdpa":
+                    mask = torch.ones(shape, dtype=torch.bool, device=inputs_embeds.device)
+            if mask is not None:
+                attention_mask = mask
+        return super().forward(
+            input_ids=input_ids,
+            attention_mask=attention_mask,
+            position_ids=position_ids,
+            past_key_values=past_key_values,
+            inputs_embeds=inputs_embeds,
+            use_cache=use_cache,
+            **kwargs,
+        )
 
     def _update_causal_mask(
         self,
